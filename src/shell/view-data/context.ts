@@ -2,11 +2,12 @@ import { createContext } from 'react';
 import type { ComponentType } from 'react';
 
 import type { AgentSource, AgentTransport } from '@/ai/agent/types';
+import type { TranslationReportRequest } from '@/api';
 import type { ModuleEnvironment } from '@/modules';
 import type { SaveLanguage } from '@/app/locale';
-import type { CollectionDefinition, CollectionSource } from '@/views/collection';
+import type { CollectionDefinition, CollectionSource, SavedView } from '@/views/collection';
 
-import type { ShellHomeData } from './home-data';
+import type { ShellProduct } from '../products';
 
 /** URL segments of the list route. Mapping is the provider's job. */
 export interface CollectionAddress {
@@ -15,6 +16,11 @@ export interface CollectionAddress {
 }
 
 export interface ShellCollectionData {
+  /** The session checks create access before either entry point renders. */
+  creation?: {
+    allowed: (doctype: string, signal: AbortSignal) => Promise<boolean>;
+    Form: ComponentType<CollectionAddress>;
+  };
   /** Fetches the collection definition for the DocType in the URL. Honours the abort signal. */
   loadDefinition: (
     address: CollectionAddress,
@@ -22,6 +28,11 @@ export interface ShellCollectionData {
   ) => Promise<CollectionDefinition>;
   /** The source that forwards list requests to the server. */
   source: CollectionSource;
+  /**
+   * Reads the user's saved views of a DocType from the server (G-70).
+   * If absent or the request fails, the list offers only the view of all records.
+   */
+  loadSavedViews?: (doctype: string, signal: AbortSignal) => Promise<readonly SavedView[]>;
   /**
    * Display name of the type in the URL. Before the definition arrives (loading and error screens) this is the page header.
    * Example: `/satis/teklif` -> `Teklif`. If absent, the header is the generic "Records" title.
@@ -46,13 +57,34 @@ export interface ShellSidebar {
   links: ShellSidebarLink[];
 }
 
+/** A versioned module screen from the manifest (CC-P404). The server checked its file digest. */
+export interface ModuleScreen {
+  app: string;
+  id: string;
+  title: string;
+  /** Panel path. */
+  route: string;
+  file: string;
+  version: string;
+  sha256: string;
+}
+
 export interface ShellNavigationData {
   /**
    * Fetches the menu groups. Returns an empty list if there is no data or the server refuses the request.
    * On any other failure the promise is rejected. The shell then keeps the menu it has.
    * Examples: no network, a 500 reply, a 429 reply.
+   * `onTypeNames` gets the display names of the record types outside the menu, before the promise resolves.
+   * It also gets the display names of the roles, which are empty for a user who does not manage permissions.
+   * It gets `null` if the server refuses the request: then no display name is known.
    */
-  loadSidebars: (signal: AbortSignal) => Promise<ShellSidebar[]>;
+  loadSidebars: (
+    signal: AbortSignal,
+    onTypeNames?: (
+      names: Readonly<Record<string, string>> | null,
+      roles?: Readonly<Record<string, string>>,
+    ) => void,
+  ) => Promise<ShellSidebar[]>;
   /**
    * Returns which of the given DocType names the user can read (G-94).
    * The server makes the decision. If the server refuses the request, the type counts as unreadable.
@@ -66,6 +98,27 @@ export interface ShellNavigationData {
    * If the endpoint returns 403, the account is a tenant account. On any other error the promise is rejected.
    */
   loadAccountKind?: (signal: AbortSignal) => Promise<AccountKind>;
+  /**
+   * Asks Press whether the person's role allows billing (`allow_billing`, CW-P34).
+   * Absent when the live invoice setting is off. Then the menu does not show the invoices page.
+   * A rejected promise also keeps the page hidden.
+   */
+  loadBillingAccess?: (signal: AbortSignal) => Promise<boolean>;
+  /**
+   * Tells whether the person has the operator role (CW-P37). The role comes from the boot data.
+   * `false` or a rejected promise keeps operator mode closed. No operator endpoint is called here.
+   */
+  loadOperatorAccess?: (signal: AbortSignal) => Promise<boolean>;
+  /**
+   * Fetches the workspace products the user can open, for example mail and calendar.
+   * Returns an empty list if the server refuses the request. On any other failure the promise is rejected.
+   */
+  loadProducts?: (signal: AbortSignal) => Promise<ShellProduct[]>;
+  /**
+   * Reads the module screens of manifest version 1 (CW-P80). The server leaves out refused screens and
+   * screens the user may not see. A refused request gives an empty list; other failures reject.
+   */
+  loadModuleScreens?: (signal: AbortSignal) => Promise<ModuleScreen[]>;
 }
 
 /** Account type. `reseller` is a reseller account, `tenant` is a tenant account. */
@@ -144,6 +197,12 @@ export interface ShellHelpAnswer {
   requestHelp?: boolean;
 }
 
+/**
+ * A wrong translation report (CW-P20). It is the contract's `TranslationReportRequest` (CC-P312).
+ * `context` holds the catalogue key, the catalogue version and the page path without query string.
+ */
+export type TranslationReport = TranslationReportRequest;
+
 /** Server connection of the help panel. Without it the panel shows only the field description. */
 export interface ShellHelpData {
   /**
@@ -156,6 +215,19 @@ export interface ShellHelpData {
   ) => Promise<ShellHelpAnswer | null>;
   /** Reads component help. Returns `null` if the component has no help. */
   loadComponent: (componentId: string, signal: AbortSignal) => Promise<ShellHelpAnswer | null>;
+  /**
+   * General support link (G-138, AJA-6226 F8). The tenant setting gives it. The code has no fixed address.
+   * A topic without help shows this link as the "Support request" row. Without it there is no row.
+   */
+  supportUrl?: string | null;
+  /**
+   * Sends a wrong translation report (CW-P20). Rejects with the HTTP `status` if the server refuses it.
+   * `created` is false when the user had reported the same text before. Without it there is no button.
+   */
+  reportTranslation?: (
+    report: TranslationReport,
+    signal: AbortSignal,
+  ) => Promise<{ created: boolean }>;
 }
 
 /** A global search hit (G-93). Fields come from Frappe's `global_search.search` endpoint. */
@@ -182,6 +254,11 @@ export interface ShellSearchData {
 
 /** Notification connection of the shell (G-93). */
 export interface ShellNotificationData {
+  push?: {
+    applicationServerKey: string;
+    save(subscription: PushSubscription): Promise<void>;
+    remove(subscription: PushSubscription): Promise<void>;
+  };
   /** Reads the user's unread notification count. Rejects if the request fails. */
   loadUnreadCount: (signal: AbortSignal) => Promise<number>;
 }
@@ -213,17 +290,19 @@ export interface ShellViewData {
   profileLanguageCode?: string;
   /** Environment for module pages. The shell provides it via `ModuleProvider`. */
   modules?: ModuleEnvironment;
-  /**
-   * Connection for the home page ("Bekleyenler", pending items). If absent, the home page uses the module environment's connection.
-   * If neither exists, the home page states that the connection is not set up.
-   */
-  home?: ShellHomeData;
   /** Help content (G-138). Without it the panel draws no links. */
   help?: ShellHelpData;
-  /** Global search (G-93). If absent, the command field sends the text to the assistant. */
+  /** Global search (G-93). Without it the command field offers menu navigation only. */
   search?: ShellSearchData;
   /** Unread notifications (G-93). If absent, the counter is hidden. */
   notifications?: ShellNotificationData;
+  /** Same-origin tenant logo path (`/files/...`) from bootstrap branding (G-67). */
+  logoUrl?: string | null | undefined;
+  /**
+   * True on a trial site. Only the label changes; module pages keep their data mode.
+   * Undefined until the server answers. Then the shell does not call the site live.
+   */
+  testSite?: boolean | undefined;
 }
 
 /** AI Studio transport and the source name shown on screen (AX-7). */

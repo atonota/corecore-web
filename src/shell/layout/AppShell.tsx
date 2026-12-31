@@ -1,5 +1,5 @@
 import { List, Moon, Question, Sparkle, WarningCircle, X } from '@phosphor-icons/react';
-import { theme } from 'antd';
+import { Button, theme } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   lazy,
@@ -14,12 +14,14 @@ import {
 } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import { isDemoEnabled, isDemoPath } from '@/app/demo-mode';
-import { useFormat, useLanguage } from '@/app/locale';
+import { isReducedDataActive } from '@/adaptive/reduced-data';
+import { useMessage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
-import { RESELLER_LINK_DOCTYPE } from '@/modules';
-
-import { type ShellAccess, ShellAccessContext } from '../access';
+import { setShownPage } from '@/app/locale/messages';
+import { danger } from '@/design';
+import { readableTextOn } from '@/design';
+import { ShellAccessContext } from '../access';
+import { DisplayNamesContext } from '../display-names';
 import {
   ASSIST_PANEL_ID,
   AssistPanel,
@@ -28,43 +30,25 @@ import {
   type AssistPanelMode,
 } from '../assist';
 import { FocusDimProvider } from '../focus-dim';
-import type { HelpApi, HelpTarget } from '../help/context';
+import { OperatorBanner } from '../OperatorBanner';
+import { refreshTarget, type HelpApi, type HelpTarget } from '../help/context';
 import { HelpContext, readSelfHelp, writeSelfHelp } from '../help/context';
 import { HelpBoundary } from '../help/HelpBoundary';
 import { HelpMarker } from '../help/HelpMarker';
 import { isDarkColor } from '../focus-dim/isDarkColor';
 import { WorkspaceIdentity } from '../header/WorkspaceIdentity';
-import { t } from '../messages';
-import type { QuickAction } from '../nav';
-import {
-  buildShellNav,
-  navFromSidebars,
-  permittedNav,
-  quickActionsFrom,
-  requiredDocTypes,
-  routeNav,
-} from '../nav';
-import { PendingCountContext } from '../pendingCount';
-import { routes } from '../paths';
-import type { NavEntry, NavGroup } from '../sampleData';
-import {
-  sampleAgents,
-  sampleCredit,
-  sampleNav,
-  samplePrompts,
-  sampleWorkspaces,
-} from '../sampleData';
+import { sampleCredit, sampleWorkspaces } from '../sampleData';
 import type { SidebarVariant } from '../sidebar/Sidebar';
 import { Sidebar } from '../sidebar/Sidebar';
 import { OfflineNotice, UnreadNotifications } from '../status';
 import type { CommandMode } from '../sidebar/CommandBox';
 import { assistDockMinWidth, helpDockQuery, shellCssVars } from '../tokens';
-import type { AccountKind, ShellCredit, ShellWorkspaceData } from '../view-data';
+import type { ShellCredit, ShellWorkspaceData } from '../view-data';
 import { useViewData } from '../view-data';
-import { homeDataForModules } from '../view-data/home-data';
-import { workspaceMessages, workspaceText } from '../workspaceMessages';
+import { useShellNav } from './useShellNav';
 import { BottomBar } from './BottomBar';
 import { type FocusSnapshot, restoreFocus, snapshotFocus } from './focusContinuity';
+import { SkipLink } from './SkipLink';
 import { useCompactLayout, useMedia } from './useMedia';
 import { useVirtualKeyboard } from './useVirtualKeyboard';
 
@@ -76,6 +60,8 @@ const loadHelpPanel = () => import('../help/HelpPanel');
 // `React.lazy` caches a failed download. So every new attempt builds a new component.
 const lazyHelpPanel = () => lazy(() => loadHelpPanel().then((m) => ({ default: m.HelpPanel })));
 const preloadHelpPanel = () => {
+  // Reduced-data mode (CW-P25): no early download; the code comes only when the tab opens.
+  if (isReducedDataActive()) return;
   // The preload may fail. The error is swallowed here; it is retried when the user presses the tab.
   loadHelpPanel().catch(() => undefined);
 };
@@ -118,10 +104,14 @@ function useThemeVars(): CSSProperties {
     '--shell-tx2': token.colorTextSecondary,
     '--shell-tx3': token.colorTextTertiary,
     '--shell-pri': token.colorPrimary,
+    '--shell-pri-fg': readableTextOn(token.colorPrimary),
+    '--shell-focus': token.colorLink,
     '--shell-ok': token.colorSuccess,
     '--shell-warn': token.colorWarning,
     '--shell-err': token.colorError,
     '--shell-err-bg': token.colorErrorBg,
+    // Error text on the panel. antd's raw error colour gives about 3.3:1; this one gives 4.5:1 (CW-P20).
+    '--shell-err-ink': danger[dark ? 'dark' : 'light'].color,
     '--shell-test-bg': token.colorWarningBg,
     '--shell-live-bg': token.colorSuccessBg,
     '--shell-mono': token.fontFamilyCode,
@@ -131,132 +121,6 @@ function useThemeVars(): CSSProperties {
     '--shell-tint': dark ? 'var(--shell-tint-dark)' : 'var(--shell-tint-light)',
     colorScheme: dark ? 'dark' : 'light',
   } as CSSProperties;
-}
-
-/** Demo pages exist only in the e2e build. The condition is fixed at build time. */
-const DEMO_ENABLED = isDemoEnabled(import.meta.env.MODE);
-
-/**
- * Menu data. The live menu comes from the route registry and the server's sidebar data.
- * Sample groups and sample agents appear only on the demo page (`/_demo/...`).
- * The server has no data for the agent list; the agent section is hidden in the live menu.
- */
-function useShellNav(): {
-  access: ShellAccess;
-  accountKindFailed: boolean;
-  nav: NavEntry[];
-  agents: typeof sampleAgents;
-  quickActions: QuickAction[];
-  demo: boolean;
-} {
-  const navigation = useViewData()?.navigation;
-  const { pathname } = useLocation();
-  const demo = DEMO_ENABLED && isDemoPath(pathname);
-  const [groups, setGroups] = useState<NavGroup[]>([]);
-  // DocType names the server allows reading (G-94). The set is empty until the response arrives.
-  // With an empty set, pages that need permission do not appear in the menu.
-  const [probed, setProbed] = useState<ReadonlySet<string>>(() => new Set());
-  // The page gate waits for the response. The connection the response came from is stored.
-  // If there is no connection or permission endpoint, the gate does not wait and decides with an empty set.
-  const [probedFrom, setProbedFrom] = useState<unknown>(null);
-  // Is this a reseller account (AJA-945)? The decision comes from the customer list endpoint. The response source is stored too.
-  // If the endpoint returns another error, the account is not treated as a reseller. The shell shows an error note instead.
-  const [accountKind, setAccountKind] = useState<{
-    from: unknown;
-    kind: AccountKind | 'failed';
-  } | null>(null);
-  // G-94: the menu is fetched again when the user comes back to the tab.
-  // Example: the user activates an app in the store tab, or an admin changes the role. The menu follows the new data.
-  const [refresh, setRefresh] = useState(0);
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') setRefresh((n) => n + 1);
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, []);
-  useEffect(() => {
-    if (!navigation) return undefined;
-    const ctrl = new AbortController();
-    // A failed refetch keeps the old menu. Example: the user comes back to the tab while the network is down.
-    // The next return to the tab fetches again.
-    navigation.loadSidebars(ctrl.signal).then(
-      (sidebars) => {
-        if (!ctrl.signal.aborted) setGroups(navFromSidebars(sidebars));
-      },
-      () => undefined,
-    );
-    navigation.loadReadable?.(requiredDocTypes, ctrl.signal).then(
-      (readable) => {
-        if (ctrl.signal.aborted) return;
-        setProbed(readable);
-        setProbedFrom(navigation);
-      },
-      // If permission data does not arrive, the set stays as it is: empty on first load, the old set on a refetch.
-      // With an empty set the menu hides pages that need permission.
-      () => {
-        if (!ctrl.signal.aborted) setProbedFrom(navigation);
-      },
-    );
-    navigation.loadAccountKind?.(ctrl.signal).then(
-      (kind) => {
-        if (!ctrl.signal.aborted) setAccountKind({ from: navigation, kind });
-      },
-      // A failed refetch keeps the account type this connection already gave.
-      () => {
-        if (ctrl.signal.aborted) return;
-        setAccountKind((known) =>
-          known?.from === navigation && known.kind !== 'failed'
-            ? known
-            : { from: navigation, kind: 'failed' },
-        );
-      },
-    );
-    return () => ctrl.abort();
-  }, [navigation, refresh]);
-  const kind = navigation && accountKind?.from === navigation ? accountKind.kind : null;
-  // The server's sidebar groups have passed Frappe's permission filter (`resolve_sidebar`).
-  // DocTypes in a group are therefore treated as readable. Module pages are probed via the definition endpoint.
-  // For a reseller account the link type is treated as readable. The menu and page gate use this name with one rule.
-  const readable = useMemo(
-    () =>
-      new Set([
-        ...probed,
-        ...groups.flatMap((g) => g.children.flatMap((c) => c.requires ?? [])),
-        ...(kind === 'reseller' ? [RESELLER_LINK_DOCTYPE] : []),
-      ]),
-    [probed, groups, kind],
-  );
-  const permittedGroups = useMemo(
-    () => permittedNav(groups, readable).filter((e): e is NavGroup => e.kind === 'group'),
-    [groups, readable],
-  );
-  const nav = useMemo(
-    () => (demo ? [...routeNav, ...sampleNav] : buildShellNav(permittedGroups, readable)),
-    [demo, permittedGroups, readable],
-  );
-  // Quick actions pass the same filter as the menu. Sample requests appear only in the demo.
-  const quickActions = useMemo(
-    () => (demo ? samplePrompts : quickActionsFrom(permittedGroups)),
-    [demo, permittedGroups],
-  );
-  const access = useMemo(
-    () => ({
-      ready:
-        (!navigation?.loadReadable || probedFrom === navigation) &&
-        (!navigation?.loadAccountKind || kind !== null),
-      readable,
-    }),
-    [navigation, probedFrom, kind, readable],
-  );
-  return {
-    access,
-    accountKindFailed: kind === 'failed',
-    nav,
-    agents: demo ? sampleAgents : [],
-    quickActions,
-    demo,
-  };
 }
 
 /** Sample workspaces for the demo page. Not used in the live panel. */
@@ -306,34 +170,6 @@ function useShellLayout(): boolean {
   return compact;
 }
 
-/**
- * Pending count for the "Bekleyenler" badge (mock-up AJA-880).
- * The home page loads the same summary and reports the count, so on the home page the shell does not load it.
- * On other pages the shell loads the summary once per connection. If the request fails, no badge is shown.
- */
-function usePendingCount(onHome: boolean): {
-  count: number | null;
-  report: (count: number) => void;
-} {
-  const view = useViewData();
-  const home = view?.home ?? homeDataForModules(view?.modules);
-  const [state, setState] = useState<{ from: unknown; value: number } | null>(null);
-  const known = state !== null && state.from === home;
-  useEffect(() => {
-    if (!home || onHome || known) return undefined;
-    const ctrl = new AbortController();
-    home.load(ctrl.signal).then(
-      (data) => {
-        if (!ctrl.signal.aborted) setState({ from: home, value: data.counts.pending_approvals });
-      },
-      () => undefined,
-    );
-    return () => ctrl.abort();
-  }, [home, onHome, known]);
-  const report = useCallback((value: number) => setState({ from: home, value }), [home]);
-  return { count: home && known ? state.value : null, report };
-}
-
 /** Theme button of the top bar (mock-up AJA-880). It switches between light and dark. */
 function ThemeButton({ label }: { label: string }) {
   const mode = useContext(ThemeModeContext);
@@ -363,6 +199,7 @@ interface AppShellProps {
  * On phones the sidebar becomes a drawer. This keeps state and focus across orientation changes.
  */
 export function AppShell({ children, assistant }: AppShellProps) {
+  const m = useMessage();
   const compact = useShellLayout();
   const [variant, setVariant] = useState<SidebarVariant>(readVariant);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -370,31 +207,45 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const [opener, setOpener] = useState<'header' | 'menu' | 'search'>('header');
   const openerEl = useRef<HTMLElement | null>(null);
   const barRef = useRef<HTMLElement>(null);
-  const [commandMode, setCommandMode] = useState<CommandMode>('ask');
+  const [commandMode, setCommandMode] = useState<CommandMode>('search');
   const menuBtn = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const topRef = useRef<HTMLElement>(null);
   const vars = useThemeVars();
-  const { access, accountKindFailed, nav: menu, agents, quickActions, demo } = useShellNav();
-  const language = useLanguage();
-  const format = useFormat();
-  const text = language === 'tr' ? workspaceMessages.tr : workspaceMessages.en;
-  const { pathname: currentPath } = useLocation();
-  const pending = usePendingCount(currentPath === routes.home());
-  // The home link carries the pending count. With no pending work the badge is hidden.
-  const nav = useMemo(() => {
-    const count = pending.count;
-    if (count === null || count <= 0) return menu;
-    const shown = format.number(count);
-    return menu.map((e) =>
-      e.kind === 'link' && e.to === routes.home()
-        ? { ...e, badge: count, badgeLabel: text.pendingBadge(shown) }
-        : e,
-    );
-  }, [menu, pending.count, format, text]);
-  const liveWorkspaces = useViewData()?.workspaces;
-  const moduleEnvironment = useViewData()?.modules?.mode;
+  const {
+    access,
+    accountKindFailed,
+    nav,
+    products,
+    productsPlace,
+    productsFailed,
+    retryProducts,
+    agents,
+    quickActions,
+    displayNames,
+    demo,
+    operatorMode,
+  } = useShellNav();
+  const { pathname } = useLocation();
+  // CW-P20: texts rendered below are tied to this page. The report form lists only them.
+  setShownPage(pathname);
+  // The retry button goes away when the products arrive. Focus on it then moves to the page.
+  const retryPressed = useRef(false);
+  useLayoutEffect(() => {
+    if (productsFailed || !retryPressed.current) return;
+    retryPressed.current = false;
+    const main = mainRef.current;
+    if (!main || document.activeElement !== document.body) return;
+    // The page is a focus target only for this moment. A later click does not focus it.
+    main.tabIndex = -1;
+    main.focus({ preventScroll: true });
+    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+  }, [productsFailed]);
+  const viewData = useViewData();
+  const liveWorkspaces = viewData?.workspaces;
+  const moduleEnvironment = viewData?.modules?.mode;
+  const logoUrl = demo ? null : (viewData?.logoUrl ?? null);
   const workspaces = demo ? DEMO_WORKSPACES : liveWorkspaces;
   const credit = useShellCredit(demo);
   const isDrawer = compact;
@@ -493,7 +344,6 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const helpModal = helpOpen && helpMode === 'drawer' && helpPanel !== null;
 
   // On page change the panel drops the old field's help and returns to the page help.
-  const { pathname } = useLocation();
   const [helpPath, setHelpPath] = useState(pathname);
   if (helpPath !== pathname) {
     setHelpPath(pathname);
@@ -530,7 +380,14 @@ export function AppShell({ children, assistant }: AppShellProps) {
     writeSelfHelp(on);
   }, []);
 
-  const helpApi = useMemo<HelpApi>(() => ({ selfHelp, open: openHelp }), [selfHelp, openHelp]);
+  const helpApi = useMemo<HelpApi>(
+    () => ({
+      selfHelp,
+      open: openHelp,
+      refresh: (next) => setHelpTarget((open) => refreshTarget(open, next)),
+    }),
+    [selfHelp, openHelp],
+  );
 
   const changeVariant = (v: SidebarVariant) => {
     setVariant(v);
@@ -599,6 +456,20 @@ export function AppShell({ children, assistant }: AppShellProps) {
     }
   }, [assistOpen, assistModal, modalOpen, helpModal, isDrawer]);
 
+  // Browser Back closes a modal panel. The page behind it may ask about an unsaved draft (VIEW-13), and
+  // it takes the focus itself.
+  const modal = modalOpen || assistModal || helpModal;
+  useEffect(() => {
+    if (!modal) return undefined;
+    const close = () => {
+      setDrawerOpen(false);
+      setAssistOpen(false);
+      setHelpOpen(false);
+    };
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, [modal]);
+
   const closeDrawer = useCallback(() => {
     returnFocus.current = true;
     setDrawerOpen(false);
@@ -662,8 +533,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
     const d = drawerRef.current;
     if (!d || d.contains(document.activeElement)) return;
     // The "Ara" (search) button opens the command field. Other buttons open (focus) the close button.
-    const field =
-      opener === 'search' ? d.querySelector<HTMLElement>('.shell-sender textarea') : null;
+    const field = opener === 'search' ? d.querySelector<HTMLElement>('.shell-sender input') : null;
     (field ?? d.querySelector<HTMLElement>('[data-drawer-close]'))?.focus();
   }, [modalOpen, opener]);
 
@@ -727,7 +597,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
   // The top bar shows the open workspace's name. Without data the name is hidden.
   const ws = workspaces?.items.find((w) => w.id === workspaces.current) ?? workspaces?.items[0];
 
-  return (
+  const shell = (
     <FocusDimProvider>
       <AssistPanelContext.Provider value={assistApi}>
         <HelpContext.Provider value={helpApi}>
@@ -741,13 +611,18 @@ export function AppShell({ children, assistant }: AppShellProps) {
             data-assist-mode={assistMode}
             data-help={helpOpen ? helpMode : 'closed'}
           >
-            <header ref={topRef} className="shell-identity" aria-label={workspaceText.identity}>
+            {!modal && <SkipLink />}
+            <header
+              ref={topRef}
+              className="shell-identity"
+              aria-label={m('shell.workspace.identity')}
+            >
               {isDrawer && (
                 <button
                   ref={menuBtn}
                   type="button"
                   className="shell-iconbtn"
-                  aria-label={t.nav.openMenu}
+                  aria-label={m('shell.nav.openMenu')}
                   aria-expanded={drawerOpen && opener === 'header'}
                   aria-controls="shell-drawer"
                   onClick={(e) => openDrawer('header', e.currentTarget)}
@@ -755,25 +630,36 @@ export function AppShell({ children, assistant }: AppShellProps) {
                   <List aria-hidden="true" />
                 </button>
               )}
-              <WorkspaceIdentity
-                tenant={ws?.name}
-                environment={demo ? 'example' : moduleEnvironment}
-                mode={commandMode}
-              />
+              {operatorMode ? (
+                <OperatorBanner />
+              ) : (
+                <WorkspaceIdentity
+                  tenant={ws?.name}
+                  environment={
+                    demo || viewData?.testSite
+                      ? 'example'
+                      : viewData?.testSite === undefined && moduleEnvironment === 'live'
+                        ? undefined
+                        : moduleEnvironment
+                  }
+                  mode={viewData?.search ? commandMode : 'menu'}
+                  logoUrl={logoUrl}
+                />
+              )}
               <UnreadNotifications />
               {/* The panel opens only on click, touch, Enter and Space. Mouse hover does not open it. */}
               <button
                 ref={assistBtn}
                 type="button"
                 className="shell-iconbtn shell-assist-btn"
-                aria-label={t.assist.open}
+                aria-label={m('shell.assist.title')}
                 aria-expanded={assistOpen}
                 aria-controls={ASSIST_PANEL_ID}
                 onClick={(e) => toggleAssist(e.currentTarget)}
               >
                 <Sparkle aria-hidden="true" />
               </button>
-              <ThemeButton label={text.darkTheme} />
+              <ThemeButton label={m('shell.workspace.darkTheme')} />
             </header>
             {isDrawer && (
               <div
@@ -789,7 +675,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
               className="shell-aside"
               data-open={isDrawer ? (drawerOpen ? 'true' : 'false') : undefined}
               {...(isDrawer
-                ? { role: 'dialog', 'aria-modal': drawerOpen, 'aria-label': t.nav.drawer }
+                ? { role: 'dialog', 'aria-modal': drawerOpen, 'aria-label': m('shell.nav.drawer') }
                 : { role: 'complementary' })}
             >
               {isDrawer && (
@@ -797,7 +683,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                   type="button"
                   className="shell-iconbtn shell-drawer-close"
                   data-drawer-close=""
-                  aria-label={t.nav.closeMenu}
+                  aria-label={m('shell.nav.closeMenu')}
                   onClick={closeDrawer}
                 >
                   <X aria-hidden="true" />
@@ -807,15 +693,19 @@ export function AppShell({ children, assistant }: AppShellProps) {
                 variant={variant}
                 onVariantChange={changeVariant}
                 nav={nav}
+                products={products}
+                productsPlace={productsPlace}
                 agents={agents}
                 workspaces={workspaces}
                 quickActions={quickActions}
                 credit={credit}
                 compact={isDrawer}
+                operatorMode={operatorMode}
                 onNavigate={isDrawer ? closeDrawer : undefined}
                 grouped={!demo}
                 commandMode={commandMode}
                 onCommandModeChange={setCommandMode}
+                logoUrl={logoUrl}
               />
             </div>
             <main ref={mainRef} className="shell-main" id="main">
@@ -823,13 +713,34 @@ export function AppShell({ children, assistant }: AppShellProps) {
               {accountKindFailed && (
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />
-                  <span>{t.pages.accountKindError}</span>
+                  <span>{m('shell.page.accountKindError')}</span>
+                </div>
+              )}
+              {productsFailed && (
+                <div className="shell-hd-err" role="alert">
+                  <WarningCircle aria-hidden="true" />
+                  <span>
+                    {m(
+                      productsFailed === 'loading'
+                        ? 'shell.products.loading'
+                        : 'shell.products.failed',
+                    )}
+                  </span>
+                  <Button
+                    loading={productsFailed === 'loading'}
+                    onClick={() => {
+                      retryPressed.current = true;
+                      retryProducts();
+                    }}
+                  >
+                    {m('collection.state.retry')}
+                  </Button>
                 </div>
               )}
               {helpFailed && (
                 <div className="shell-hd-err" role="alert">
                   <WarningCircle aria-hidden="true" />
-                  <span>{t.help.loadFailed}</span>
+                  <span>{m('shell.help.loadFailed')}</span>
                 </div>
               )}
               {selfHelp && (
@@ -837,11 +748,7 @@ export function AppShell({ children, assistant }: AppShellProps) {
                   <HelpMarker target={{ kind: 'page' }} />
                 </div>
               )}
-              <ShellAccessContext.Provider value={access}>
-                <PendingCountContext.Provider value={pending.report}>
-                  {children}
-                </PendingCountContext.Provider>
-              </ShellAccessContext.Provider>
+              <ShellAccessContext.Provider value={access}>{children}</ShellAccessContext.Provider>
             </main>
             <AssistPanel
               open={assistOpen}
@@ -888,9 +795,9 @@ export function AppShell({ children, assistant }: AppShellProps) {
               }}
             >
               <Question aria-hidden="true" />
-              <span className="shell-help-tab-t">{t.help.tab}</span>
+              <span className="shell-help-tab-t">{m('shell.help.title')}</span>
             </button>
-            {isDrawer && (
+            {isDrawer && !operatorMode && (
               <BottomBar
                 ref={barRef}
                 open={drawerOpen}
@@ -904,4 +811,5 @@ export function AppShell({ children, assistant }: AppShellProps) {
       </AssistPanelContext.Provider>
     </FocusDimProvider>
   );
+  return <DisplayNamesContext.Provider value={displayNames}>{shell}</DisplayNamesContext.Provider>;
 }

@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
+import { translate } from '@/app/locale';
+
 import {
   AGENT_MODES,
   approveFlow,
   createFlow,
   FLOW_STEPS,
-  MODE_LABELS,
   parseFlowEvent,
   receiveServerEvent,
   setFlowMode,
-  STEP_LABELS,
 } from './flow';
 import type { AgentMode, FlowState } from './flow';
 
@@ -29,7 +29,7 @@ function atApproval(): FlowState {
 describe('akış adımları ve kipler', () => {
   it('altı adım ve dört kip taslaktaki sırayla tanımlıdır', () => {
     expect(FLOW_STEPS).toEqual(['intent', 'plan', 'preview', 'approval', 'apply', 'undo']);
-    expect(FLOW_STEPS.map((s) => STEP_LABELS[s])).toEqual([
+    expect(FLOW_STEPS.map((s) => translate('tr', `aiStudio.step.${s}`))).toEqual([
       'Niyet',
       'Plan',
       'Önizleme',
@@ -37,7 +37,7 @@ describe('akış adımları ve kipler', () => {
       'Uygulama',
       'Geri alma önerisi',
     ]);
-    expect(AGENT_MODES.map((m) => MODE_LABELS[m])).toEqual([
+    expect(AGENT_MODES.map((m) => translate('tr', `aiStudio.mode.${m}`))).toEqual([
       'Sor',
       'Ara',
       'Taslak hazırla',

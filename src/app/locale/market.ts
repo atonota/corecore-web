@@ -1,18 +1,31 @@
 /**
- * Language, market and measurement fields of the boot data (AJA-1732, CW-P6).
+ * Language, market and measurement fields of the boot data (AJA-1732).
  * The contract is the `Locale` schema in `platform_core-shell.openapi.yaml` (atonota/corecore, AJA-1766).
- * Money, time zone, measurement system, first day of the week and print page size come from market/region rules.
+ * Money, time zone and measurement system come from these fields, never from the UI language.
  * Old servers do not send the `locale` field. Then the old `user.language` and `formatting` fields apply.
  */
-import { readCspNonce } from '@/design/csp-nonce';
 
-import { FALLBACK_LOCALE, matchLocale } from './language';
+import { isDensityProfile, type DensityProfile } from '@/design/density';
+
+import type { PhoneDisplayStyle, ServerNameOrder } from './international';
 
 export type MeasurementSystem = 'metric' | 'imperial';
 
+/** Colour of a rising or a falling value (CC-P275). */
+export type TrendColor = 'red' | 'green';
+
+/**
+ * Colours of a rise and a fall in charts and number changes (CC-P275).
+ * Example: in `JP` a rise is red: `{ increase: 'red', decrease: 'green' }`.
+ */
+export interface TrendColors {
+  increase: TrendColor;
+  decrease: TrendColor;
+}
+
 /** The `locale` field of the boot data. Every value is a separate field. */
 export interface BootLocale {
-  /** Full language tag. Example: `en-GB`. */
+  /** Full language tag. Example: `en` with a region subtag. */
   language_tag: string;
   /** Language. Example: `en`. */
   language: string;
@@ -25,104 +38,30 @@ export interface BootLocale {
   /** Billing country. `null` if there is no billing address. */
   billing_country: string | null;
   measurement_system: MeasurementSystem;
+  /** Colours of a rise and a fall. Old servers do not send this field. */
+  trend_colors?: TrendColors;
   /** Selected market. `null` if the market is not open. */
   selected_market: string | null;
   /** Open markets. Today only `TR`. */
   open_markets: string[];
+  /** Optional person name order supplied by the server country rule. */
+  name_order?: ServerNameOrder | undefined;
+  /** Optional phone display style supplied by the server. */
+  phone_format?: PhoneDisplayStyle | 'local' | undefined;
+  /**
+   * Screen density suggestion (CC-P275). The user's server-side choice comes first,
+   * then the region. Example: `JP` gives `compact`. Old servers do not send it.
+   */
+  density_hint?: DensityProfile;
 }
 
 export type DistanceUnit = 'kilometer' | 'mile';
-
-/** Print page paper size (CW-P6). `US` and `CA` use `Letter`; all other regions use `A4`. */
-export type PrintPageSize = 'Letter' | 'A4';
-
-/** First day of the week in Day.js and rc-picker numbering: `0` Sunday, `1` Monday, `6` Saturday. */
-export type WeekStartDay = 0 | 1 | 6;
-
-export const PRINT_PAGE_STYLE_ID = 'corecore-print-page';
 
 /**
  * Regions whose road distances are written in miles.
  * Used only when the boot data carries no measurement system. Example: an old server with a region.
  */
 const MILE_REGIONS: ReadonlySet<string> = new Set(['GB', 'US', 'LR', 'MM']);
-
-/** Regions whose print page paper size is `Letter` (CW-P6). */
-const LETTER_REGIONS: ReadonlySet<string> = new Set(['US', 'CA']);
-
-/** CLDR regions where the calendar week starts on Sunday (`0`). */
-const SUNDAY_REGIONS: ReadonlySet<string> = new Set(
-  'AG AS BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW'.split(
-    ' ',
-  ),
-);
-
-/** CLDR regions where the calendar week starts on Saturday (`6`). */
-const SATURDAY_REGIONS: ReadonlySet<string> = new Set(
-  'AE AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY'.split(' '),
-);
-
-const REGION_CODE = /^(?:[A-Z]{2}|\d{3})$/;
-
-/** Extracts a region subtag from a BCP 47 tag, or resolves a bare language code to its canonical tag first. */
-function regionFromLocaleTag(rawLocale: string | null | undefined): string {
-  const cleaned = (rawLocale ?? '').trim().replace(/_/g, '-');
-  if (!cleaned) return regionFromLocaleTag(FALLBACK_LOCALE);
-  const parts = cleaned.split('-').filter(Boolean);
-  for (let index = 1; index < parts.length; index += 1) {
-    const candidate = (parts[index] ?? '').toUpperCase();
-    if (REGION_CODE.test(candidate)) return candidate;
-  }
-  const matched = matchLocale(cleaned);
-  return matched && matched !== cleaned ? regionFromLocaleTag(matched) : 'GB';
-}
-
-/**
- * First day of the week (CW-P6).
- * 1. The explicit `region` wins when present.
- * 2. Without a region, the region subtag of `locale` decides.
- * Returns `0` for Sunday, `1` for Monday, or `6` for Saturday.
- */
-export function firstDayOfWeek(
-  input: {
-    region?: string | null | undefined;
-    locale?: string | null | undefined;
-  } = {},
-): WeekStartDay {
-  const explicitRegion = (input.region ?? '').trim().toUpperCase();
-  const region = REGION_CODE.test(explicitRegion)
-    ? explicitRegion
-    : regionFromLocaleTag(input.locale);
-  if (SUNDAY_REGIONS.has(region)) return 0;
-  if (SATURDAY_REGIONS.has(region)) return 6;
-  return 1;
-}
-
-/**
- * Print page paper size (CW-P6).
- * `US` and `CA` use `Letter`; all other regions use `A4`.
- */
-export function printPageSize(input: { region?: string | null | undefined } = {}): PrintPageSize {
-  const region = (input.region ?? '').trim().toUpperCase();
-  return LETTER_REGIONS.has(region) ? 'Letter' : 'A4';
-}
-
-/** Writes the `@page { size: ...; }` print rule and `data-print-page` attribute to the document. */
-export function applyPrintPageSize(size: PrintPageSize, doc: Document = document): void {
-  let style = doc.getElementById(PRINT_PAGE_STYLE_ID) as HTMLStyleElement | null;
-  if (!style) {
-    style = doc.createElement('style');
-    style.id = PRINT_PAGE_STYLE_ID;
-    const nonce = readCspNonce(doc);
-    if (nonce) style.nonce = nonce;
-    doc.head.appendChild(style);
-  }
-  const rule = `@page { size: ${size}; }`;
-  if (style.textContent !== rule) style.textContent = rule;
-  if (doc.documentElement.getAttribute('data-print-page') !== size) {
-    doc.documentElement.setAttribute('data-print-page', size);
-  }
-}
 
 /**
  * Unit of a road distance.
@@ -144,7 +83,7 @@ const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
 /** `true` if `Intl` recognises the time zone. Example: `Mars/Base` is not recognised. */
-export function knownTimeZone(timeZone: string): boolean {
+function knownTimeZone(timeZone: string): boolean {
   try {
     new Intl.DateTimeFormat(undefined, { timeZone });
     return true;
@@ -174,5 +113,30 @@ export function readBootLocale(raw: unknown): Partial<BootLocale> {
   if (currency && /^[A-Z]{3}$/.test(currency)) out.transaction_currency = currency;
   const system = value['measurement_system'];
   if (system === 'metric' || system === 'imperial') out.measurement_system = system;
+  const nameOrder = value['name_order'];
+  if (/^(auto|given_first|family_first)$/.test(String(nameOrder))) {
+    out.name_order = nameOrder as ServerNameOrder;
+  }
+  const phoneFormat = value['phone_format'];
+  if (/^(national|local|international)$/.test(String(phoneFormat))) {
+    out.phone_format = phoneFormat as PhoneDisplayStyle;
+  }
+  const trend = readTrendColors(value['trend_colors']);
+  if (trend) out.trend_colors = trend;
+  const density = value['density_hint'];
+  if (isDensityProfile(density)) out.density_hint = density;
   return out;
+}
+
+const isTrendColor = (value: unknown): value is TrendColor => value === 'red' || value === 'green';
+
+/**
+ * Reads the `trend_colors` field. Both colours must be known and different.
+ * Example: `{ increase: 'red' }` or `{ increase: 'red', decrease: 'blue' }` is dropped.
+ */
+function readTrendColors(raw: unknown): TrendColors | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const { increase, decrease } = raw as Record<string, unknown>;
+  if (!isTrendColor(increase) || !isTrendColor(decrease) || increase === decrease) return undefined;
+  return { increase, decrease };
 }

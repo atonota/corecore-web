@@ -26,8 +26,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--shell-space-md);
-  padding: var(--shell-pad) var(--shell-gutter);
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
   box-shadow: inset 0 calc(-1 * var(--shell-hairline)) 0 var(--shell-bd);
 }
 
@@ -41,14 +41,14 @@
 .shell-help-body {
   display: flex;
   flex-direction: column;
-  gap: var(--shell-space-2xl);
-  padding: var(--shell-gutter);
+  gap: var(--space-lg);
+  padding: var(--space-md);
 }
 
 .shell-help-sec {
   display: flex;
   flex-direction: column;
-  gap: var(--shell-space-md);
+  gap: var(--space-xs);
 }
 
 .shell-help-h {
@@ -61,7 +61,7 @@
 .shell-help-tasks {
   display: flex;
   flex-direction: column;
-  gap: var(--shell-space-2xs);
+  gap: var(--space-xxs);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -71,11 +71,58 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--shell-space-lg);
+  gap: var(--space-sm);
 }
 
 /* Help text from the server does not overflow in the narrow panel (AJA-6426). */
 /* Words wrap at spaces. Only a word longer than the line is broken. */
 .shell-help-sec p {
   overflow-wrap: break-word;
+}
+
+/* The error message and the "Try again" button under it (AJA-6226, F3). */
+.shell-help-retry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+/* CW-P20: wrong translation report. The form stacks in one column, so it fits at 320 px. */
+.shell-help-report {
+  /* Include the expanded touch targets in the form without moving the fields. */
+  margin-inline: calc(-1 * var(--space-md));
+  padding-inline: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-lg);
+}
+
+.shell-help-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shell-space-xs);
+  min-width: 0;
+}
+
+.shell-help-label {
+  font-size: var(--shell-fs);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+.shell-help-invalid {
+  margin: 0;
+  color: var(--shell-err-ink);
+  font-size: var(--shell-fs);
+}
+
+.shell-help-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--shell-space-md);
+}
+
+/* The character counter sits below the note box. The space keeps it off the hint text. */
+.shell-help-field .ant-input-textarea-show-count {
+  margin-block-end: var(--shell-space-2xl);
 }

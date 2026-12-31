@@ -1,5 +1,15 @@
 :root {
-  --font-ui: 'Outfit Variable', Outfit, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-ui: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-ui-greek: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', 'DejaVu Sans', sans-serif;
+  --font-ui-arabic: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'SF Arabic', 'Geeza Pro', 'Segoe UI', Tahoma, 'Noto Sans Arabic', sans-serif;
+  --font-ui-hebrew: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'SF Hebrew', 'Arial Hebrew', 'Segoe UI', 'Noto Sans Hebrew', sans-serif;
+  --font-ui-devanagari: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Kohinoor Devanagari', 'Nirmala UI', 'Noto Sans Devanagari', Mangal, sans-serif;
+  --font-ui-thai: 'Outfit Variable', Outfit, 'Onest Variable', Onest, system-ui, -apple-system, 'Sukhumvit Set', Thonburi, 'Leelawadee UI', 'Noto Sans Thai', Tahoma, sans-serif;
+  --font-ui-ja: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Noto Sans CJK JP', 'Noto Sans JP', sans-serif;
+  --font-ui-zh-hans: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif;
+  --font-ui-zh-hant: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'PingFang TC', 'PingFang HK', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', sans-serif;
+  --font-ui-ko: 'Outfit Variable', Outfit, 'Onest Variable', Onest, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans CJK KR', 'Noto Sans KR', sans-serif;
+  --letter-spacing-cursive: 0;
   --font-code: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-min: 14px;
   --font-default: 16px;
@@ -92,12 +102,15 @@
   --topbar-height: 50px;
   --sidebar-width: 288px;
   --sidebar-rail-width: 68px;
+  --help-panel-width: 280px;
+  --content-min-width: 600px;
   --card-padding: 24px;
   --menu-width: 240px;
   --assist-width: 416px;
   --bar-height: 64px;
   --rail-width: 88px;
   --icon-size: 20px;
+  --icon-rtl-scale: -1 1;
   --table-col-min-action: 84px;
   --table-col-min-number: 96px;
   --table-col-min-date: 126px;
@@ -182,6 +195,10 @@ body { margin: 0; font-family: var(--font-ui); font-size: var(--font-body); line
 code, kbd, pre, samp { font-family: var(--font-code); }
 *, *::before, *::after { box-sizing: border-box; }
 img, svg, video { max-width: 100%; height: auto; }
+/* The half star shows one half of a full-size star. The rule above would shrink it into that half. */
+.ant-rate-star-first svg { max-width: none; }
+/* Directional icons mirror horizontally in right-to-left layouts via the central token. */
+[dir="rtl"] [data-rtl-icon="mirror"] { scale: var(--icon-rtl-scale); }
 /* Text links are underlined, so colour is not the only cue (WCAG 1.4.1). */
 /* Specificity (0,3,1) beats the antd `a { text-decoration: none }` rule. If `:where()` resets it, antd wins. */
 a:not(.ant-btn):not(.ant-menu-item):not(.ant-tabs-tab):not([data-nav-link]) { text-decoration: underline; text-underline-offset: 0.15em; }
@@ -198,6 +215,17 @@ a:not(.ant-btn):not(.ant-menu-item):not(.ant-tabs-tab):not([data-nav-link]) { te
 .ant-btn.ant-btn-sm { font-size: 14px; line-height: 22px; }
 .ant-btn.ant-btn-lg { font-size: 18px; line-height: 26px; }
 .ant-btn:not(:disabled):active, .ant-btn.ant-dropdown-open { box-shadow: none; }
+/* A text button wraps a long translation between words instead of cutting it (CW-P22). */
+/* A single word wider than the button breaks only as the last resort (`break-word`, not `anywhere`). */
+.ant-btn:not(.ant-btn-icon-only) { white-space: normal; overflow-wrap: break-word; text-align: center; height: auto; }
+/* The label is a flex item. Without `min-width: 0` a long word keeps it wider than the button. */
+/* Only the plain label span: a badge or an icon inside the button keeps its own width. */
+.ant-btn:not(.ant-btn-icon-only) > span:not([class]) { min-width: 0; }
+/* The system height stays the minimum, so a one-line button keeps its size. */
+/* One class of weight only: a screen rule for touch height (for example the record form) still wins. */
+:where(.ant-btn):not(.ant-btn-icon-only) { min-height: 42px; }
+:where(.ant-btn-sm):not(.ant-btn-icon-only) { min-height: 36px; }
+:where(.ant-btn-lg):not(.ant-btn-icon-only) { min-height: 48px; }
 /* An open Select without search does not fade the selected text. There is no typing, so the value stays readable (AA). */
 .ant-select-single:not(.ant-select-show-search).ant-select-open .ant-select-selection-item { color: inherit; }
 /* Muted text (Typography type="secondary") gives 4.5:1 outside the theme wrapper too (AJA-1007). */
@@ -276,6 +304,45 @@ html[data-focus-mode="keyboard"] .ant-checkbox-wrapper:focus-within, html[data-f
 .ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) .ant-segmented-item, .ant-segmented.ant-segmented-lg:not(.ant-segmented-shape-round) .ant-segmented-thumb { border-radius: var(--r-control); }
 .ant-segmented.ant-segmented-sm:not(.ant-segmented-shape-round) { border-radius: var(--r-ring); }
 
+@media (forced-colors: active) {
+  :root:root:root:root :is(.ant-segmented-item, .ant-radio-button-wrapper, .shell-assist-mode, .collection-saved-option, .collection-button, .shell-item, .shell-bar-item, .ant-dropdown-menu-item, .ant-select-item-option, .ant-conversations-item) { transition: none; }
+  :root:root:root:root :is(.ant-segmented-item, .ant-radio-button-wrapper, .shell-assist-mode, .collection-saved-option, .collection-button, .shell-item, .shell-bar-item, .ant-dropdown-menu-item, .ant-select-item-option, .ant-conversations-item):is(.ant-segmented-item-disabled, .ant-radio-button-wrapper-disabled, .ant-dropdown-menu-item-disabled, .ant-select-item-option-disabled) { color: GrayText; }
+  :root:root:root:root :is(.ant-segmented-item:has(:checked), .ant-radio-button-wrapper:has(:checked), .shell-assist-mode:has(:checked), .collection-saved-option:has(:checked), .collection-button[aria-pressed="true"], .shell-item:is([aria-current="page"], [data-active="true"]), .shell-bar-item[aria-current="page"], .ant-dropdown-menu-item.ant-dropdown-menu-item-selected, .ant-select-item-option.ant-select-item-option-selected, .ant-conversations-item.ant-conversations-item-active) { forced-color-adjust: none; border-color: CanvasText; box-shadow: none; background: linear-gradient(HighlightText, HighlightText) 50% calc(100% - var(--focus-indicator-size)) / 50% calc(var(--focus-indicator-size) * 1.5) no-repeat Highlight; color: HighlightText; }
+  :root:root:root:root :is(.ant-segmented-item:has(:checked), .ant-radio-button-wrapper:has(:checked), .shell-assist-mode:has(:checked), .collection-saved-option:has(:checked), .collection-button[aria-pressed="true"], .shell-item:is([aria-current="page"], [data-active="true"]), .shell-bar-item[aria-current="page"], .ant-dropdown-menu-item.ant-dropdown-menu-item-selected, .ant-select-item-option.ant-select-item-option-selected, .ant-conversations-item.ant-conversations-item-active):is(.ant-segmented-item-disabled, .ant-radio-button-wrapper-disabled, .ant-dropdown-menu-item-disabled, .ant-select-item-option-disabled) { background: linear-gradient(Canvas, Canvas) 50% calc(100% - var(--focus-indicator-size)) / 50% calc(var(--focus-indicator-size) * 1.5) no-repeat GrayText; color: Canvas; }
+  :root:root:root:root :is(.ant-segmented-item:has(:checked), .ant-radio-button-wrapper:has(:checked), .shell-assist-mode:has(:checked), .collection-saved-option:has(:checked), .collection-button[aria-pressed="true"], .shell-item:is([aria-current="page"], [data-active="true"]), .shell-bar-item[aria-current="page"], .ant-dropdown-menu-item.ant-dropdown-menu-item-selected, .ant-select-item-option.ant-select-item-option-selected, .ant-conversations-item.ant-conversations-item-active) * { background-color: transparent; color: inherit; }
+  /* Only these two draw a line with `::before`. In a Segmented it is the clear touch layer over the text. */
+  :root:root:root:root :is(.shell-item, .ant-radio-button-wrapper)::before { background-color: CanvasText; }
+  :root:root:root:root[data-focus-mode="keyboard"] :is(.ant-segmented-item:has(:checked), .ant-radio-button-wrapper:has(:checked), .shell-assist-mode:has(:checked), .collection-saved-option:has(:checked), .collection-button[aria-pressed="true"], .shell-item:is([aria-current="page"], [data-active="true"]), .shell-bar-item[aria-current="page"], .ant-dropdown-menu-item.ant-dropdown-menu-item-selected, .ant-select-item-option.ant-select-item-option-selected, .ant-conversations-item.ant-conversations-item-active):focus-within:where(:not(.ant-conversations-item)) { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 var(--focus-indicator-size) Canvas; }
+  /* The screen edge cuts off an outline outside the bottom bar. So the line, the strip and the bar go inside. */
+  :root:root:root:root[data-focus-mode="keyboard"] .shell-bar-item[aria-current="page"]:focus-within { outline-offset: calc(var(--focus-indicator-size) * -1); background-position-y: calc(100% - var(--focus-indicator-size) * 2.5); box-shadow: inset 0 0 0 calc(var(--focus-indicator-size) * 2) Canvas; }
+  :root:root:root:root[data-focus-mode="keyboard"] .ant-conversations-item-active :is(.ant-btn, button):focus-visible { outline-color: HighlightText; box-shadow: none; }
+  /* The focus stays in the Select field. The row that Enter picks gets an underline, and with the keyboard a line, too. */
+  :root:root:root:root .ant-select-item-option-active { text-decoration: underline; }
+  :root:root:root:root[data-focus-mode="keyboard"] :is(.ant-select-item-option-active, .ant-dropdown-menu-item:focus) { outline: 2px solid CanvasText; outline-offset: calc(var(--focus-indicator-size) * -1); }
+  :root:root:root:root[data-focus-mode="keyboard"] :is(.ant-select-item-option-active.ant-select-item-option-selected, .ant-dropdown-menu-item.ant-dropdown-menu-item-selected:focus) { outline-offset: calc(var(--focus-indicator-size) * -1); background-position-y: calc(100% - var(--focus-indicator-size) * 2); box-shadow: inset 0 0 0 calc(var(--focus-indicator-size) * 2) Canvas; }
+  /* The Switch loses its track and its handle. The place of the handle shows the state. */
+  :root:root:root:root .ant-switch { forced-color-adjust: none; background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }
+  :root:root:root:root .ant-switch .ant-switch-inner > span.ant-switch-inner-unchecked { color: CanvasText; }
+  :root:root:root:root .ant-switch .ant-switch-handle::before { background-color: CanvasText; box-shadow: none; }
+  :root:root:root:root .ant-switch.ant-switch-checked { background: Highlight; }
+  :root:root:root:root .ant-switch.ant-switch-checked .ant-switch-inner > span.ant-switch-inner-checked { color: HighlightText; }
+  :root:root:root:root .ant-switch.ant-switch-checked .ant-switch-handle::before { background-color: HighlightText; }
+  :root:root:root:root .ant-switch.ant-switch-disabled { opacity: 1; background: Canvas; box-shadow: inset 0 0 0 1px GrayText; }
+  :root:root:root:root .ant-switch.ant-switch-disabled.ant-switch-disabled .ant-switch-inner > span { color: GrayText; }
+  :root:root:root:root .ant-switch.ant-switch-disabled .ant-switch-handle::before { background-color: GrayText; }
+  /* An empty star keeps only its outline. */
+  :root:root:root:root .ant-rate-star svg { overflow: visible; fill: Canvas; stroke: CanvasText; stroke-width: 64; }
+  :root:root:root:root :is(.ant-rate-star-full .ant-rate-star-second, .ant-rate-star-half .ant-rate-star-first) svg { fill: CanvasText; }
+  :root:root:root:root .ant-checkbox-indeterminate .ant-checkbox-inner::after { background-color: CanvasText; }
+  :root:root:root:root .ant-checkbox-indeterminate.ant-checkbox-disabled .ant-checkbox-inner::after { background-color: GrayText; }
+  /* These two draw their mark as a ground too. A system colour keeps it. The open tab is marked by thickness. */
+  :root:root:root:root .ant-radio-inner::after { background-color: CanvasText; }
+  :root:root:root:root .ant-radio-disabled .ant-radio-inner::after { background-color: GrayText; }
+  :root:root:root:root .ant-tabs-top > .ant-tabs-nav .ant-tabs-ink-bar { height: calc(var(--focus-indicator-size) * 2); background: CanvasText; }
+  /* antd turns the tab outline off, and the tab row cuts off what lies outside. So the line goes inside. */
+  :root:root:root:root[data-focus-mode="keyboard"] .ant-tabs-tab .ant-tabs-tab-btn:focus-visible { outline: 2px solid CanvasText; outline-offset: calc(var(--focus-indicator-size) * -1); }
+}
+
 @keyframes atonota-dropdown-in {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
@@ -292,4 +359,14 @@ html[data-focus-mode="keyboard"] .ant-checkbox-wrapper:focus-within, html[data-f
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
+}
+
+html[data-density="compact"] {
+  --space-xxs: 4px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
 }

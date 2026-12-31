@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createElement, Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ApiError } from '@/api';
+import { ApiError, type TranslationReportRequest } from '@/api';
 import { sampleDocTypeMeta as sampleMeta } from '@/mocks/fixtures';
 import { navFromSidebars } from '@/shell/nav';
 
@@ -17,9 +17,42 @@ import {
   createShellViewData,
   doctypeFromSlug,
   loadShellAccount,
+  loadUserLocale,
   moduleSlug,
   saveUserLanguage,
 } from './view-data';
+
+it('CW-P20: bildirim yardım sözleşmesinin ucuna gider; ret hatası forma döner', async () => {
+  const report = {
+    source_text: 'On',
+    language: 'tr-TR',
+    suggestion: 'Açık',
+    context: 'controls.switch.status.on|2|/',
+  } satisfies TranslationReportRequest;
+  const reportTranslation = vi
+    .fn()
+    .mockResolvedValueOnce({ name: 'PTR-00001', status: 'Open', created: false });
+  const help = createShellViewData({ reportTranslation } as never).help!;
+  const signal = new AbortController().signal;
+  await expect(help.reportTranslation!(report, signal)).resolves.toEqual({ created: false });
+  expect(reportTranslation).toHaveBeenCalledWith(report, { signal });
+  const error = new ApiError({ kind: 'forbidden', status: 403 });
+  reportTranslation.mockRejectedValueOnce(error);
+  await expect(help.reportTranslation!(report, signal)).rejects.toBe(error);
+});
+
+it('CW-P20: biçim tercihleri ve çeviri izinleri aynı oturumda okunur', async () => {
+  const getBootstrap = vi.fn().mockResolvedValue({
+    user: { name: 'test', language: 'en' },
+    formatting: { time_zone: 'UTC', currency: 'GBP' },
+    locale: { language_tag: 'en-GB', formatting_preferences: { fw: 'sun' } },
+    missing_key_report: true,
+  });
+  expect(await loadUserLocale({ getBootstrap }, 'test')).toMatchObject({
+    preferences: { firstDay: 'sun' },
+    missingKeyReport: true,
+  });
+});
 
 describe('doctypeFromSlug', () => {
   it('adres parçasını DocType adına çevirir', () => {
@@ -106,6 +139,32 @@ describe('createShellViewData', () => {
       ),
     ).rejects.toThrow();
     expect(getDocType).toHaveBeenCalledWith('User', undefined, expect.objectContaining({}));
+  });
+});
+
+describe('kayıtlı görünüm (G-70)', () => {
+  it('kişinin görünümlerini sunucudan okur', async () => {
+    const requestDocument = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        message: {
+          views: [{ id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Open' } }],
+        },
+      },
+    });
+    const data = createShellViewData({ requestDocument } as never);
+    const signal = new AbortController().signal;
+    const views = await data.collection?.loadSavedViews?.('ToDo', signal);
+    expect(requestDocument).toHaveBeenCalledWith({
+      method: 'GET',
+      path: '/api/method/platform_core.api.list_view.get_saved_views',
+      query: { doctype: 'ToDo' },
+      signal,
+    });
+    expect(views).toEqual([
+      { id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Open' } },
+    ]);
   });
 });
 
@@ -236,6 +295,53 @@ describe('menü verisi (navigation)', () => {
       .mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 }));
     const data = createShellViewData({ getBootstrap } as never);
     await expect(data.navigation?.loadSidebars(new AbortController().signal)).resolves.toEqual([]);
+  });
+});
+
+describe('display names outside the menu (`doctype_names`)', () => {
+  const namesOf = async (bootstrap: object) => {
+    const data = createShellViewData({
+      getBootstrap: vi.fn().mockResolvedValue({ sidebars: [], ...bootstrap }),
+    } as never);
+    const onTypeNames = vi.fn();
+    await data.navigation?.loadSidebars(new AbortController().signal, onTypeNames);
+    expect(onTypeNames).toHaveBeenCalledTimes(1);
+    return onTypeNames.mock.calls[0]?.[0] as unknown;
+  };
+
+  it('passes the server names on', async () => {
+    await expect(namesOf({ doctype_names: { 'PLT Quota': ' Kota ' } })).resolves.toEqual({
+      'PLT Quota': 'Kota',
+    });
+  });
+
+  it.each([
+    ['missing', {}],
+    ['null', { doctype_names: null }],
+    ['a list', { doctype_names: ['Kota'] }],
+    ['a text', { doctype_names: 'Kota' }],
+    ['a map without texts', { doctype_names: { A: 1, B: null, C: '', D: { x: 'y' } } }],
+  ])('reads no name when the field is %s', async (_case, bootstrap) => {
+    await expect(namesOf(bootstrap)).resolves.toEqual({});
+  });
+
+  it('keeps the name of a link that the menu drops', async () => {
+    const items = [{ label: 'Müşteri', link_type: 'DocType', link_to: 'Customer', hidden: 1 }];
+    await expect(
+      namesOf({ sidebars: [{ name: 'Satış', data: { module: 'Selling', items } }] }),
+    ).resolves.toEqual({ Customer: 'Müşteri' });
+  });
+
+  it('reports no names when the server refuses the request', async () => {
+    const getBootstrap = vi
+      .fn()
+      .mockRejectedValue(new ApiError({ kind: 'forbidden', status: 403 }));
+    const onTypeNames = vi.fn();
+    await createShellViewData({ getBootstrap } as never).navigation?.loadSidebars(
+      new AbortController().signal,
+      onTypeNames,
+    );
+    expect(onTypeNames).toHaveBeenCalledWith(null);
   });
 });
 
@@ -390,12 +496,12 @@ describe('saveUserLanguage: dil seçimi profile yazılır (AJA-1772)', () => {
       .fn()
       .mockResolvedValue({ ok: true, status: 200, etag: undefined, body: { data: {} } });
     const signal = new AbortController().signal;
-    await saveUserLanguage({ requestDocument }, 'kisi@example.test', 'de-DE', signal);
+    await saveUserLanguage({ requestDocument }, 'kisi@example.test', 'tr-TR', signal);
     expect(requestDocument).toHaveBeenCalledTimes(1);
     expect(requestDocument).toHaveBeenCalledWith({
       method: 'PUT',
       path: '/api/v2/document/User/kisi%40example.test',
-      body: { language: 'de-DE' },
+      body: { language: 'tr-TR' },
       signal,
     });
   });
@@ -407,7 +513,7 @@ describe('saveUserLanguage: dil seçimi profile yazılır (AJA-1772)', () => {
       saveUserLanguage(
         { requestDocument },
         'kisi@example.test',
-        'de-DE',
+        'tr-TR',
         new AbortController().signal,
       ),
     ).rejects.toBe(error);
@@ -543,4 +649,165 @@ describe('createShellViewData yardım bağlantısı (G-138)', () => {
     expect(getComponentHelp).toHaveBeenCalledWith('record-form', { signal });
     await expect(data.help?.loadComponent('yok', signal)).resolves.toBeNull();
   });
+});
+
+describe('loadUserLocale ülke çözümlemesi (CW-P18)', () => {
+  const baseBootstrap = {
+    formatting: {
+      currency: 'TRY',
+      number_format: '#.###,##',
+      rounding_method: "Banker's Rounding",
+      time_zone: 'Europe/Istanbul',
+      date_format: 'dd.mm.yyyy',
+      time_format: 'HH:mm',
+      first_day_of_the_week: 'Monday',
+      tzdb_version: null,
+    },
+    installed_apps: ['frappe'],
+    languages: [
+      { code: 'en', name: 'English' },
+      { code: 'tr', name: 'Türkçe' },
+    ],
+    meta_hash: 'b'.repeat(64),
+    perm_version: 'c'.repeat(64),
+    sidebars: [],
+    terms: { language: 'en', overrides: [], version: 'f'.repeat(64) },
+    user: {
+      full_name: 'Örnek Kişi',
+      language: 'en-GB',
+      name: 'kisi@example.test',
+      roles: ['Employee'],
+    },
+    workspaces: [],
+  };
+
+  it('arayüz dili en-GB olsa da country_code değerini kullanıcı ya da şirket ülkesinden okur', async () => {
+    const withBillingCountry = vi.fn().mockResolvedValue({
+      ...baseBootstrap,
+      locale: {
+        language_tag: 'en-GB',
+        language: 'en',
+        region: 'GB',
+        time_zone: 'Europe/Istanbul',
+        transaction_currency: 'TRY',
+        billing_country: 'TR',
+        measurement_system: 'metric',
+        selected_market: 'TR',
+        open_markets: ['TR'],
+      },
+    });
+    const localeFromCompany = await loadUserLocale(
+      { getBootstrap: withBillingCountry } as never,
+      'kisi@example.test',
+    );
+    expect(localeFromCompany?.region).toBe('GB');
+    expect(localeFromCompany?.country_code).toBe('TR');
+
+    const withUserAndCompany = vi.fn().mockResolvedValue({
+      ...baseBootstrap,
+      user: { ...baseBootstrap.user, country: 'Türkiye' },
+      company: { country: 'Germany' },
+      locale: {
+        language_tag: 'en-GB',
+        language: 'en',
+        region: 'GB',
+        time_zone: 'Europe/Istanbul',
+        transaction_currency: 'TRY',
+        billing_country: 'DE',
+        measurement_system: 'metric',
+        selected_market: 'TR',
+        open_markets: ['TR'],
+      },
+    });
+    const localeFromUser = await loadUserLocale(
+      { getBootstrap: withUserAndCompany } as never,
+      'kisi@example.test',
+    );
+    expect(localeFromUser?.country_code).toBe('TR');
+  });
+
+  it('kullanıcı ve şirket ülkesi yoksa en-GB dil bölgesini ülke kodu olarak uydurmaz', async () => {
+    const withoutCountry = vi.fn().mockResolvedValue({
+      ...baseBootstrap,
+      locale: {
+        language_tag: 'en-GB',
+        language: 'en',
+        region: 'GB',
+        time_zone: 'Europe/London',
+        transaction_currency: 'GBP',
+        billing_country: null,
+        measurement_system: 'metric',
+        selected_market: 'TR',
+        open_markets: ['TR'],
+      },
+    });
+    const loaded = await loadUserLocale(
+      { getBootstrap: withoutCountry } as never,
+      'kisi@example.test',
+    );
+    expect(loaded?.region).toBe('GB');
+    expect(loaded?.country_code).toBeNull();
+  });
+});
+
+describe('products of the workspace (navigation.loadProducts)', () => {
+  const signal = new AbortController().signal;
+  const load = (requestDocument: unknown) =>
+    createShellViewData({ requestDocument } as never).navigation?.loadProducts?.(signal);
+
+  it('asks the module endpoint and keeps only safe, known products', async () => {
+    const requestDocument = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: {
+        message: [
+          { id: 'mail', title: 'Mail', path: '/mail' },
+          { id: 'drive', title: 'Drive', path: '//evil.example' },
+          { id: 'other', title: 'Other', path: '/other' },
+        ],
+      },
+    });
+    await expect(load(requestDocument)).resolves.toEqual([{ id: 'mail', path: '/mail' }]);
+    expect(requestDocument).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/api/method/platform_core.api.app_modules.call',
+      body: { module: 'suite_modules', action: 'list_products', params: {} },
+      signal,
+    });
+  });
+
+  it('reads a 403 reply as no product', async () => {
+    const error = new ApiError({ kind: 'forbidden', status: 403 });
+    await expect(load(vi.fn().mockResolvedValue({ ok: false, error }))).resolves.toEqual([]);
+  });
+
+  it('passes any other failure on', async () => {
+    const error = new ApiError({ kind: 'unavailable', status: 500 });
+    await expect(load(vi.fn().mockResolvedValue({ ok: false, error }))).rejects.toBe(error);
+    await expect(load(vi.fn().mockRejectedValue(new Error('network')))).rejects.toThrow('network');
+  });
+});
+
+describe('display names of the roles (`role_names`)', () => {
+  const rolesOf = async (bootstrap: object) => {
+    const data = createShellViewData({
+      getBootstrap: vi.fn().mockResolvedValue({ sidebars: [], ...bootstrap }),
+    } as never);
+    const onTypeNames = vi.fn();
+    await data.navigation?.loadSidebars(new AbortController().signal, onTypeNames);
+    return onTypeNames.mock.calls[0]?.[1] as unknown;
+  };
+
+  it('passes the server names on', async () => {
+    await expect(rolesOf({ role_names: { 'PLT AI Manager': ' AI Manager ' } })).resolves.toEqual({
+      'PLT AI Manager': 'AI Manager',
+    });
+  });
+
+  it.each([{}, { role_names: null }, { role_names: ['A'] }, { role_names: { A: 1 } }])(
+    'reads no name from %j',
+    async (bootstrap) => {
+      await expect(rolesOf(bootstrap)).resolves.toEqual({});
+    },
+  );
 });

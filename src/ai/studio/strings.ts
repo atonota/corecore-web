@@ -1,17 +1,24 @@
-import { useLanguage, type AppLanguage } from '@/app/locale';
+import { translate, useLanguage, type AppLanguage, type MessageKey } from '@/app/locale';
 
 import type { AgentMode, FlowStep } from '../agent';
 
 /**
- * AI Studio texts in every UI language (AJA-1784).
+ * AI Studio texts in every UI language (AJA-1784, CW-P27).
  * Visible labels, screen reader names and announcements come from the same table.
  * So the studio speaks one language, the same one as `antd` and `XProvider`.
- * When a language is added to `language.ts`, TypeScript asks for its texts here.
+ * The texts live in the shared message catalogue (`src/app/locale/messages/`).
+ * This file only maps each field to its catalogue key, so the pseudo locale reaches every text.
  */
 export interface StudioStrings {
+  /** Page heading. */
+  title: string;
   newConversation: string;
+  /** Name of a chat without a question. The button that makes a chat has another name. */
+  emptyConversation: string;
   today: string;
   conversations: string;
+  /** Name of the menu button on each conversation. */
+  conversationActions: string;
   deleteConversation: string;
   openConversations: string;
   openWorkspace: string;
@@ -45,6 +52,22 @@ export interface StudioStrings {
   stepSummary: (at: number, total: number, step: string) => string;
   flowSteps: string;
   answerStopped: string;
+  /** Client-side reply failures. A server error with its own text shows that text. */
+  errors: { dropped: string; timeout: string; unreachable: string; server: string };
+  /** Name of the mock server source (AX-7). */
+  mockSource: string;
+  /** Note on the mock server's sample tool events (AX-7). */
+  simulatedTools: string;
+  /** User message shown for a regenerate request. */
+  regenerateRequest: string;
+  /** User message shown for a status query. */
+  statusRequest: string;
+  /** User message for an approval decision. */
+  approve: (title: string) => string;
+  /** User message for a declined decision. */
+  reject: (title: string) => string;
+  /** Label under every AI reply (AI transparency rule). */
+  aiGenerated: string;
   /** Name of the scrollable code box in a reply. */
   codeBlock: string;
   answerFailed: string;
@@ -73,185 +96,145 @@ export interface StudioStrings {
   slash: { report: string; orders: string; automation: string };
 }
 
-const STRINGS: Partial<Record<AppLanguage, StudioStrings>> & {
-  tr: StudioStrings;
-  en: StudioStrings;
-} = {
-  tr: {
-    newConversation: 'Yeni sohbet',
-    today: 'Bugün',
-    conversations: 'Sohbetler',
-    deleteConversation: 'Sohbeti sil',
-    openConversations: 'Sohbetleri aç',
-    openWorkspace: 'Çalışma alanını aç',
-    workspace: 'Çalışma alanı',
-    copied: 'Yanıt kopyalandı.',
-    copyFailed: 'Kopyalanamadı. Tarayıcı izin vermedi.',
-    copy: 'Kopyala',
-    regenerate: 'Yeniden üret',
-    like: 'Beğen',
-    dislike: 'Beğenme',
-    placeholder: 'Sorunuzu yazın. Komut için / yazın.',
-    messageBox: 'Asistana mesaj yazın',
-    attachFile: 'Bağlam dosyası ekle',
-    stop: 'Yanıtı durdur',
-    speech: 'Sesle yaz',
-    send: 'Mesajı gönder',
-    fileNames: 'Dosya adları',
-    fileNameOnly: 'Yalnız dosya adı gönderilir. Dosya içeriği okunmaz.',
-    dropTitle: 'Dosyayı buraya bırakın',
-    dropDescription: 'Dosyanın adı yalnız bu sohbete eklenir.',
-    welcomeTitle: 'Merhaba, ben corecore asistanı',
-    welcomeDescription:
-      'Raporları özetlerim, siparişleri tararım ve otomasyon kurmanıza yardım ederim. Onayınız olmadan hiçbir işlem yapmam.',
-    promptsTitle: 'Nereden başlayalım?',
-    hint: 'Asistan hata yapabilir. Önemli bilgileri kontrol edin.',
-    announce: {
-      preparing: 'Asistan yanıt hazırlıyor.',
-      done: 'Yanıt hazır.',
-      cancelled: 'Yanıt durduruldu.',
-      error: 'Yanıt hata verdi. Yeniden deneyebilirsiniz.',
-    },
-    mode: 'Kip',
-    modes: { ask: 'Sor', search: 'Ara', draft: 'Taslak hazırla', act: 'İşlem yap' },
-    steps: {
-      intent: 'Niyet',
-      plan: 'Plan',
-      preview: 'Önizleme',
-      approval: 'Onay',
-      apply: 'Uygulama',
-      undo: 'Geri alma önerisi',
-    },
-    stepStates: {
-      done: 'Tamamlandı',
-      current: 'Şimdi bu adımda',
-      waiting: 'Bekliyor',
-      absent: 'Bu kipte yok',
-    },
-    stepSummary: (at, total, step) => `Adım ${at} / ${total}: ${step}`,
-    flowSteps: 'Akış adımları',
-    answerStopped: 'Yanıt durduruldu.',
-    codeBlock: 'Kod bloğu',
-    answerFailed: 'Yanıt alınamadı.',
-    statusRetryNote:
-      'Onayınız sunucuya ulaşmış olabilir. Onay yeniden gönderilmez. Önce işlemin durumunu sorun.',
-    askStatus: 'İşlemin durumunu sor',
-    retry: 'Yeniden dene',
-    toolEvents: 'Son yanıtın araç olayları',
-    noToolEvents: 'Henüz araç işlemi yok. Listeyi yalnız sunucu gönderir.',
-    conversationFiles: 'Bu sohbetin dosya adları',
-    noFiles: 'Dosya eklenmedi.',
-    security: 'Güvenlik',
-    source: 'Kaynak',
-    modeFact: 'Mod',
-    trial: 'Deneme. Gerçek işlem yapılmaz.',
-    live: 'Canlı',
-    actions: 'Eylemler',
-    noActionWithoutApproval: 'Onayınız olmadan hiçbir işlem yapılmaz.',
-    prompts: {
-      report: 'Rapor ve özet',
-      reportWeek: 'Bu haftanın satış özetini çıkar',
-      reportMonth: 'Geçen ayla satışları karşılaştır',
-      orders: 'Sipariş ve otomasyon',
-      ordersLate: 'Geciken siparişleri bul',
-      ordersRule: 'Stok uyarısı için otomasyon kur',
-    },
-    slash: {
-      report: '/rapor: Satış özeti',
-      orders: '/siparis: Geciken siparişler',
-      automation: '/otomasyon: Stok kuralı',
-    },
+const k = (key: MessageKey) => key;
+
+/** Fields that take values. They are built separately in `studioStrings`. */
+type ValueFields = 'stepSummary' | 'approve' | 'reject';
+
+type Keys<T> = {
+  [P in keyof T]: T[P] extends string ? MessageKey : T[P] extends object ? Keys<T[P]> : never;
+};
+
+/** Catalogue key of each text. Fields that take values are built separately. */
+const KEYS: Keys<Omit<StudioStrings, ValueFields>> = {
+  title: k('aiStudio.title'),
+  newConversation: k('aiStudio.conversation.new'),
+  emptyConversation: k('aiStudio.conversation.empty'),
+  today: k('aiStudio.conversation.today'),
+  conversations: k('aiStudio.conversation.list'),
+  conversationActions: k('aiStudio.conversation.actions'),
+  deleteConversation: k('aiStudio.conversation.delete'),
+  openConversations: k('aiStudio.conversation.open'),
+  openWorkspace: k('aiStudio.workspace.open'),
+  workspace: k('aiStudio.workspace.title'),
+  copied: k('aiStudio.answer.copy.status.done'),
+  copyFailed: k('aiStudio.answer.copy.status.failed'),
+  copy: k('aiStudio.answer.copy.action'),
+  regenerate: k('aiStudio.answer.regenerate'),
+  like: k('aiStudio.answer.like'),
+  dislike: k('aiStudio.answer.dislike'),
+  placeholder: k('aiStudio.sender.placeholder'),
+  messageBox: k('aiStudio.sender.messageBox'),
+  attachFile: k('aiStudio.sender.attachFile'),
+  stop: k('aiStudio.sender.stop'),
+  speech: k('aiStudio.sender.speech'),
+  send: k('aiStudio.sender.send'),
+  fileNames: k('aiStudio.sender.fileNames'),
+  fileNameOnly: k('aiStudio.sender.fileNameOnly'),
+  dropTitle: k('aiStudio.sender.dropTitle'),
+  dropDescription: k('aiStudio.sender.dropDescription'),
+  welcomeTitle: k('aiStudio.welcome.title'),
+  welcomeDescription: k('aiStudio.welcome.description'),
+  promptsTitle: k('aiStudio.welcome.promptsTitle'),
+  hint: k('aiStudio.sender.hint'),
+  announce: {
+    preparing: k('aiStudio.announce.preparing'),
+    done: k('aiStudio.announce.done'),
+    cancelled: k('aiStudio.announce.cancelled'),
+    error: k('aiStudio.announce.error'),
   },
-  en: {
-    newConversation: 'New conversation',
-    today: 'Today',
-    conversations: 'Conversations',
-    deleteConversation: 'Delete conversation',
-    openConversations: 'Open conversations',
-    openWorkspace: 'Open workspace',
-    workspace: 'Workspace',
-    copied: 'Reply copied.',
-    copyFailed: 'Could not copy. The browser did not allow it.',
-    copy: 'Copy',
-    regenerate: 'Regenerate',
-    like: 'Like',
-    dislike: 'Dislike',
-    placeholder: 'Type your question. Type / for commands.',
-    messageBox: 'Message the assistant',
-    attachFile: 'Add a context file',
-    stop: 'Stop the reply',
-    speech: 'Dictate',
-    send: 'Send message',
-    fileNames: 'File names',
-    fileNameOnly: 'Only the file name is sent. The file content is not read.',
-    dropTitle: 'Drop the file here',
-    dropDescription: 'The file name is added to this conversation only.',
-    welcomeTitle: 'Hello, I am the corecore assistant',
-    welcomeDescription:
-      'I summarise reports, scan orders and help you set up automations. I take no action without your approval.',
-    promptsTitle: 'Where shall we start?',
-    hint: 'The assistant can make mistakes. Check important information.',
-    announce: {
-      preparing: 'The assistant is preparing a reply.',
-      done: 'Reply ready.',
-      cancelled: 'Reply stopped.',
-      error: 'The reply failed. You can try again.',
-    },
-    mode: 'Mode',
-    modes: { ask: 'Ask', search: 'Search', draft: 'Draft', act: 'Take action' },
-    steps: {
-      intent: 'Intent',
-      plan: 'Plan',
-      preview: 'Preview',
-      approval: 'Approval',
-      apply: 'Apply',
-      undo: 'Undo proposal',
-    },
-    stepStates: {
-      done: 'Done',
-      current: 'Current step',
-      waiting: 'Waiting',
-      absent: 'Not in this mode',
-    },
-    stepSummary: (at, total, step) => `Step ${at} of ${total}: ${step}`,
-    flowSteps: 'Flow steps',
-    answerStopped: 'Reply stopped.',
-    codeBlock: 'Code block',
-    answerFailed: 'No reply was received.',
-    statusRetryNote:
-      'Your approval may have reached the server. It is not sent again. First ask for the status of the operation.',
-    askStatus: 'Ask for the status',
-    retry: 'Try again',
-    toolEvents: 'Tool events of the last reply',
-    noToolEvents: 'No tool operations yet. Only the server sends this list.',
-    conversationFiles: 'File names in this conversation',
-    noFiles: 'No files added.',
-    security: 'Security',
-    source: 'Source',
-    modeFact: 'Mode',
-    trial: 'Trial. No real operation is carried out.',
-    live: 'Live',
-    actions: 'Actions',
-    noActionWithoutApproval: 'No action is taken without your approval.',
-    prompts: {
-      report: 'Reports and summaries',
-      reportWeek: "Summarise this week's sales",
-      reportMonth: 'Compare sales with last month',
-      orders: 'Orders and automation',
-      ordersLate: 'Find late orders',
-      ordersRule: 'Set up an automation for stock alerts',
-    },
-    slash: {
-      report: '/report: Sales summary',
-      orders: '/orders: Late orders',
-      automation: '/automation: Stock rule',
-    },
+  mode: k('aiStudio.mode.label'),
+  modes: {
+    ask: k('aiStudio.mode.ask'),
+    search: k('aiStudio.mode.search'),
+    draft: k('aiStudio.mode.draft'),
+    act: k('aiStudio.mode.act'),
+  },
+  steps: {
+    intent: k('aiStudio.step.intent'),
+    plan: k('aiStudio.step.plan'),
+    preview: k('aiStudio.step.preview'),
+    approval: k('aiStudio.step.approval'),
+    apply: k('aiStudio.step.apply'),
+    undo: k('aiStudio.step.undo'),
+  },
+  stepStates: {
+    done: k('aiStudio.stepState.done'),
+    current: k('aiStudio.stepState.current'),
+    waiting: k('aiStudio.stepState.waiting'),
+    absent: k('aiStudio.stepState.absent'),
+  },
+  flowSteps: k('aiStudio.flow.label'),
+  answerStopped: k('aiStudio.answer.stopped'),
+  errors: {
+    dropped: k('aiStudio.error.dropped'),
+    timeout: k('aiStudio.error.timeout'),
+    unreachable: k('aiStudio.error.unreachable'),
+    server: k('aiStudio.error.server'),
+  },
+  mockSource: k('aiStudio.source.mock'),
+  simulatedTools: k('aiStudio.workspace.simulatedTools'),
+  regenerateRequest: k('aiStudio.request.regenerate'),
+  statusRequest: k('aiStudio.request.status'),
+  aiGenerated: k('aiStudio.answer.aiGenerated'),
+  codeBlock: k('aiStudio.answer.codeBlock'),
+  answerFailed: k('aiStudio.answer.failed'),
+  statusRetryNote: k('aiStudio.answer.statusRetryNote'),
+  askStatus: k('aiStudio.answer.askStatus'),
+  retry: k('aiStudio.answer.retry'),
+  toolEvents: k('aiStudio.workspace.toolEvents'),
+  noToolEvents: k('aiStudio.workspace.noToolEvents'),
+  conversationFiles: k('aiStudio.workspace.files'),
+  noFiles: k('aiStudio.workspace.noFiles'),
+  security: k('aiStudio.workspace.security'),
+  source: k('aiStudio.workspace.source'),
+  modeFact: k('aiStudio.workspace.mode'),
+  trial: k('aiStudio.workspace.trial'),
+  live: k('aiStudio.workspace.live'),
+  actions: k('aiStudio.workspace.actions'),
+  noActionWithoutApproval: k('aiStudio.workspace.noActionWithoutApproval'),
+  prompts: {
+    report: k('aiStudio.prompt.report'),
+    reportWeek: k('aiStudio.prompt.reportWeek'),
+    reportMonth: k('aiStudio.prompt.reportMonth'),
+    orders: k('aiStudio.prompt.orders'),
+    ordersLate: k('aiStudio.prompt.ordersLate'),
+    ordersRule: k('aiStudio.prompt.ordersRule'),
+  },
+  slash: {
+    report: k('aiStudio.slash.report'),
+    orders: k('aiStudio.slash.orders'),
+    automation: k('aiStudio.slash.automation'),
   },
 };
 
-/** Texts for a language. Untranslated languages fall back to British English. */
+function resolve<T>(keys: Keys<T>, language: AppLanguage): T {
+  return Object.fromEntries(
+    Object.entries(keys).map(([field, key]) => [
+      field,
+      typeof key === 'string'
+        ? translate(language, key as MessageKey)
+        : resolve(key as Keys<unknown>, language),
+    ]),
+  ) as T;
+}
+
+const cache = new Map<AppLanguage, StudioStrings>();
+
+/** Texts for a language. */
 export function studioStrings(language: AppLanguage): StudioStrings {
-  return STRINGS[language] ?? STRINGS.en;
+  let strings = cache.get(language);
+  if (!strings) {
+    strings = {
+      ...resolve(KEYS, language),
+      stepSummary: (at, total, step) =>
+        translate(language, 'aiStudio.flow.stepSummary', { at, total, step }),
+      approve: (title) => translate(language, 'aiStudio.request.approve', { title }),
+      reject: (title) => translate(language, 'aiStudio.request.reject', { title }),
+    };
+    cache.set(language, strings);
+  }
+  return strings;
 }
 
 /** Texts for the current UI language. */

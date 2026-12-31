@@ -2,6 +2,8 @@ import { ArrowClockwise, Plus, Trash } from '@phosphor-icons/react';
 import { Button, Select, Table, type TableProps } from 'antd';
 import { type ReactNode, useCallback, useMemo, useRef } from 'react';
 
+import { useDisplayNames } from '@/shell/display-names';
+
 import { isLayoutBreakFieldType } from '../layout';
 import { formatRecordMessage } from '../messages';
 import type { DocField, DocTypeMeta, RecordDataAdapter, RecordLocale } from '../types';
@@ -153,7 +155,6 @@ export function ChildTableField(props: ChildTableFieldProps) {
       render: (_val: unknown, _row: Record<string, unknown>, rowIndex: number) => (
         <div className="rv-table-cell--action">
           <Button
-            size="small"
             type="text"
             danger
             icon={<Trash weight="regular" />}
@@ -169,7 +170,6 @@ export function ChildTableField(props: ChildTableFieldProps) {
     <div>
       <div className="rv-table-scroll">
         <Table<Record<string, unknown>>
-          size="small"
           pagination={false}
           rowKey={getStableRowKey}
           columns={columns}
@@ -179,12 +179,7 @@ export function ChildTableField(props: ChildTableFieldProps) {
       </div>
       {!readOnly ? (
         <div className="rv-table-actions">
-          <Button
-            size="small"
-            type="default"
-            icon={<Plus weight="regular" />}
-            onClick={handleAddRow}
-          >
+          <Button type="default" icon={<Plus weight="regular" />} onClick={handleAddRow}>
             {formatRecordMessage(locale, 'tableAddRow')}
           </Button>
         </div>
@@ -210,6 +205,7 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
   const { field, value, referenceDoctype, readOnly, locale, adapter, a11y, onChange } = props;
   const targetDoctype = props.linkChildField?.options ?? '';
   const linkKey = props.linkChildField?.fieldname ?? 'value';
+  const names = useDisplayNames();
 
   const search = useLinkSearch({
     filters: props.filters,
@@ -236,11 +232,15 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
   const selectOptions: { value: string; label: string }[] = [];
   if (!search.searchError) {
     for (const opt of search.options) {
-      selectOptions.push({ value: opt.value, label: opt.label ?? opt.value });
+      selectOptions.push({
+        value: opt.value,
+        label:
+          opt.label && opt.label !== opt.value ? opt.label : names.record(targetDoctype, opt.value),
+      });
     }
     for (const sel of selectedValues) {
       if (!selectOptions.some((m) => m.value === sel)) {
-        selectOptions.push({ value: sel, label: sel });
+        selectOptions.push({ value: sel, label: names.record(targetDoctype, sel) });
       }
     }
   }
@@ -252,14 +252,13 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
       : formatRecordMessage(locale, 'linkNoResults');
 
   return (
-    <div className="rv-signature-pad">
+    <div className="rv-signature-pad" {...search.composition}>
       <Select<string[]>
         id={a11y.controlId}
         aria-labelledby={a11y.labelId}
         aria-describedby={a11y.ariaDescribedBy}
         aria-invalid={a11y.ariaInvalid}
         mode="multiple"
-        size="middle"
         style={{ width: '100%' }}
         showSearch
         autoClearSearchValue={search.searchError === null}
@@ -270,7 +269,9 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
         notFoundContent={notFoundNode}
         placeholder={
           targetDoctype
-            ? formatRecordMessage(locale, 'linkSearchPlaceholder', { doctype: targetDoctype })
+            ? formatRecordMessage(locale, 'linkSearchPlaceholder', {
+                doctype: names.doctype(targetDoctype),
+              })
             : formatRecordMessage(locale, 'tableMissingSchema')
         }
         value={selectedValues}
@@ -289,11 +290,7 @@ export function TableMultiSelectField(props: TableMultiSelectFieldProps) {
       {search.searchError ? (
         <div className="rv-link-error-popup" role="alert">
           <span>{search.searchError}</span>
-          <Button
-            size="small"
-            icon={<ArrowClockwise weight="regular" />}
-            onClick={search.handleRetry}
-          >
+          <Button icon={<ArrowClockwise weight="regular" />} onClick={search.handleRetry}>
             {formatRecordMessage(locale, 'retryAction')}
           </Button>
         </div>

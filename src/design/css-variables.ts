@@ -4,6 +4,8 @@
  * light/dark values are split into the right blocks.
  */
 import { readCspNonce } from './csp-nonce';
+import { RTL_ICON_SELECTOR } from './icon-direction';
+import { densityCss } from './density';
 import { dropdownAnimation, duration, easing, instantMs } from './motion';
 import {
   popupRadiusSelectors,
@@ -13,27 +15,33 @@ import {
 } from './radius';
 import type { ThemeMode } from './source';
 import {
+  cursiveLetterSpacing,
+  brandTokensFor,
   danger,
   darkPalette,
   layer,
   layout,
+  scriptFontStacks,
   space,
   table,
   focusDim,
-  focusIndicator,
   fontFamily,
   fontWeight,
   hitArea,
   hitTarget,
-  link,
-  palette,
-  primary,
+  iconDirection,
   textDescription,
   radius,
   shadowsFor,
   sizes,
   typography,
+  type BrandTokens,
 } from './tokens';
+
+export interface DesignCssOptions {
+  /** Tenant primary colour (`#rrggbb`) from bootstrap data (G-67). */
+  primaryColor?: string | null | undefined;
+}
 
 const px = (n: number) => `${n}px`;
 const ms = (n: number) => `${n}ms`;
@@ -46,8 +54,8 @@ function block(selector: string, lines: Record<string, string>): string {
 }
 
 /** Background, text, line, status, link and focus colours. Light and dark themes produce the same names. */
-function paletteVars(mode: ThemeMode): Record<string, string> {
-  const p = palette[mode];
+function paletteVars(mode: ThemeMode, brand: BrandTokens): Record<string, string> {
+  const p = brand.palette[mode];
   return {
     '--color-bg-layout': p.layout,
     '--color-bg-panel': p.panel,
@@ -66,10 +74,10 @@ function paletteVars(mode: ThemeMode): Record<string, string> {
     '--color-warn': p.warn,
     '--color-draft-bg': p.draftBg,
     '--color-draft-text': p.draftText,
-    '--color-link': link[mode].color,
-    '--color-link-hover': link[mode].hover,
-    '--color-link-active': link[mode].active,
-    '--focus-indicator-color': focusIndicator[mode].color,
+    '--color-link': brand.link[mode].color,
+    '--color-link-hover': brand.link[mode].hover,
+    '--color-link-active': brand.link[mode].active,
+    '--focus-indicator-color': brand.focusIndicator[mode].color,
   };
 }
 
@@ -84,10 +92,22 @@ function shadowVars(mode: ThemeMode): Record<string, string> {
 }
 
 /** Theme-independent variables. */
-export function rootVariables(): Record<string, string> {
+export function rootVariables(options: DesignCssOptions = {}): Record<string, string> {
   const { button, input } = sizes;
+  const brand = brandTokensFor(options.primaryColor);
+  const { primary, focusIndicator } = brand;
   return {
     '--font-ui': fontFamily.ui,
+    '--font-ui-greek': scriptFontStacks.greek,
+    '--font-ui-arabic': scriptFontStacks.arabic,
+    '--font-ui-hebrew': scriptFontStacks.hebrew,
+    '--font-ui-devanagari': scriptFontStacks.devanagari,
+    '--font-ui-thai': scriptFontStacks.thai,
+    '--font-ui-ja': scriptFontStacks.ja,
+    '--font-ui-zh-hans': scriptFontStacks.zhHans,
+    '--font-ui-zh-hant': scriptFontStacks.zhHant,
+    '--font-ui-ko': scriptFontStacks.ko,
+    '--letter-spacing-cursive': cursiveLetterSpacing,
     '--font-code': fontFamily.code,
     '--font-min': px(typography.min),
     '--font-default': px(typography.default),
@@ -171,24 +191,29 @@ export function rootVariables(): Record<string, string> {
     '--topbar-height': px(layout.topbarHeight),
     '--sidebar-width': px(layout.sidebarWidth),
     '--sidebar-rail-width': px(layout.sidebarRailWidth),
+    '--help-panel-width': px(layout.helpPanelWidth),
+    '--content-min-width': px(layout.contentMinWidth),
     '--card-padding': px(layout.cardPadding),
     '--menu-width': px(layout.menuWidth),
     '--assist-width': px(layout.assistWidth),
     '--bar-height': px(layout.barHeight),
     '--rail-width': px(layout.railWidth),
     '--icon-size': px(layout.iconSize),
+    '--icon-rtl-scale': iconDirection.rtlMirrorScale,
     '--table-col-min-action': px(table.columnMinWidth.action),
     '--table-col-min-number': px(table.columnMinWidth.number),
     '--table-col-min-date': px(table.columnMinWidth.date),
     '--table-col-min-text': px(table.columnMinWidth.text),
     '--table-col-min-title': px(table.columnMinWidth.title),
-    ...paletteVars('light'),
+    ...paletteVars('light', brand),
     ...shadowVars('light'),
   };
 }
 
 /** Variables that change only in the dark theme. */
-export function darkVariables(): Record<string, string> {
+export function darkVariables(options: DesignCssOptions = {}): Record<string, string> {
+  const brand = brandTokensFor(options.primaryColor);
+  const { primary } = brand;
   return {
     '--primary-text': primary.dark.text,
     '--primary-text-hover': primary.dark.textHover,
@@ -206,7 +231,7 @@ export function darkVariables(): Record<string, string> {
     '--bg-button': darkPalette.button,
     '--focus-dim-color': focusDim.dark.color,
     '--focus-dim-transparent': focusDim.dark.transparent,
-    ...paletteVars('dark'),
+    ...paletteVars('dark', brand),
     ...shadowVars('dark'),
   };
 }
@@ -227,6 +252,17 @@ function controlFixCss(): string {
     `.ant-btn.ant-btn-sm { font-size: ${px(button.sm.fontSize)}; line-height: ${px(button.sm.lineBox)}; }`,
     `.ant-btn.ant-btn-lg { font-size: ${px(button.lg.fontSize)}; line-height: ${px(button.lg.lineBox)}; }`,
     '.ant-btn:not(:disabled):active, .ant-btn.ant-dropdown-open { box-shadow: none; }',
+    '/* A text button wraps a long translation between words instead of cutting it (CW-P22). */',
+    '/* A single word wider than the button breaks only as the last resort (`break-word`, not `anywhere`). */',
+    '.ant-btn:not(.ant-btn-icon-only) { white-space: normal; overflow-wrap: break-word; text-align: center; height: auto; }',
+    '/* The label is a flex item. Without `min-width: 0` a long word keeps it wider than the button. */',
+    '/* Only the plain label span: a badge or an icon inside the button keeps its own width. */',
+    '.ant-btn:not(.ant-btn-icon-only) > span:not([class]) { min-width: 0; }',
+    '/* The system height stays the minimum, so a one-line button keeps its size. */',
+    '/* One class of weight only: a screen rule for touch height (for example the record form) still wins. */',
+    `:where(.ant-btn):not(.ant-btn-icon-only) { min-height: ${px(button.md.height)}; }`,
+    `:where(.ant-btn-sm):not(.ant-btn-icon-only) { min-height: ${px(button.sm.height)}; }`,
+    `:where(.ant-btn-lg):not(.ant-btn-icon-only) { min-height: ${px(button.lg.height)}; }`,
     '/* An open Select without search does not fade the selected text. There is no typing, so the value stays readable (AA). */',
     '.ant-select-single:not(.ant-select-show-search).ant-select-open .ant-select-selection-item { color: inherit; }',
     '/* Muted text (Typography type="secondary") gives 4.5:1 outside the theme wrapper too (AJA-1007). */',
@@ -325,6 +361,81 @@ function segmentedRadiusCss(): string {
   ].join('\n');
 }
 
+/** Items that mark their chosen state with a ground colour: the base item and its chosen state. */
+const chosenItems: readonly (readonly [item: string, state: string])[] = [
+  ['.ant-segmented-item', ':has(:checked)'],
+  ['.ant-radio-button-wrapper', ':has(:checked)'],
+  ['.shell-assist-mode', ':has(:checked)'],
+  ['.collection-saved-option', ':has(:checked)'],
+  ['.collection-button', '[aria-pressed="true"]'],
+  ['.shell-item', ':is([aria-current="page"], [data-active="true"])'],
+  ['.shell-bar-item', '[aria-current="page"]'],
+  ['.ant-dropdown-menu-item', '.ant-dropdown-menu-item-selected'],
+  ['.ant-select-item-option', '.ant-select-item-option-selected'],
+  ['.ant-conversations-item', '.ant-conversations-item-active'],
+];
+
+/**
+ * High contrast mode drops the ground and the shadow that mark a chosen item. So every item of the list
+ * above gets a filled system ground and a short bar, a mark that does not depend on colour. Both are
+ * backgrounds: nothing moves. On focus a strip of the page ground parts the fill from the outline.
+ * The state comes from the control itself (checked, pressed, current). The antd selected class is
+ * missing while the Segmented thumb slides. Colours do not fade, so the text stays readable.
+ */
+function chosenContrastCss(): string {
+  // The repeated `:root` beats the antd and feature rules with one shared weight.
+  const root = ':root:root:root:root';
+  const items = `${root} :is(${chosenItems.map(([item]) => item).join(', ')})`;
+  const chosen = `${root} :is(${chosenItems.map((parts) => parts.join('')).join(', ')})`;
+  const disabled = ':is(.ant-segmented-item-disabled, .ant-radio-button-wrapper-disabled, .ant-dropdown-menu-item-disabled, .ant-select-item-option-disabled)';
+  const focused = `${root}[data-focus-mode="keyboard"]`;
+  const size = 'var(--focus-indicator-size)';
+  // A chat row takes no focus. The button inside it does.
+  const notRow = ':where(:not(.ant-conversations-item))';
+  const look = (ground: string, ink: string) =>
+    `background: linear-gradient(${ink}, ${ink}) 50% calc(100% - ${size}) / 50% calc(${size} * 1.5) no-repeat ${ground}; color: ${ink};`;
+  return [
+    '@media (forced-colors: active) {',
+    `  ${items} { transition: none; }`,
+    `  ${items}${disabled} { color: GrayText; }`,
+    `  ${chosen} { forced-color-adjust: none; border-color: CanvasText; box-shadow: none; ${look('Highlight', 'HighlightText')} }`,
+    `  ${chosen}${disabled} { ${look('GrayText', 'Canvas')} }`,
+    `  ${chosen} * { background-color: transparent; color: inherit; }`,
+    '  /* Only these two draw a line with `::before`. In a Segmented it is the clear touch layer over the text. */',
+    `  ${root} :is(.shell-item, .ant-radio-button-wrapper)::before { background-color: CanvasText; }`,
+    `  ${chosen.replace(root, focused)}:focus-within${notRow} { outline: 2px solid CanvasText; outline-offset: 0; box-shadow: inset 0 0 0 ${size} Canvas; }`,
+    '  /* The screen edge cuts off an outline outside the bottom bar. So the line, the strip and the bar go inside. */',
+    `  ${focused} .shell-bar-item[aria-current="page"]:focus-within { outline-offset: calc(${size} * -1); background-position-y: calc(100% - ${size} * 2.5); box-shadow: inset 0 0 0 calc(${size} * 2) Canvas; }`,
+    `  ${focused} .ant-conversations-item-active :is(.ant-btn, button):focus-visible { outline-color: HighlightText; box-shadow: none; }`,
+    '  /* The focus stays in the Select field. The row that Enter picks gets an underline, and with the keyboard a line, too. */',
+    `  ${root} .ant-select-item-option-active { text-decoration: underline; }`,
+    `  ${focused} :is(.ant-select-item-option-active, .ant-dropdown-menu-item:focus) { outline: 2px solid CanvasText; outline-offset: calc(${size} * -1); }`,
+    `  ${focused} :is(.ant-select-item-option-active.ant-select-item-option-selected, .ant-dropdown-menu-item.ant-dropdown-menu-item-selected:focus) { outline-offset: calc(${size} * -1); background-position-y: calc(100% - ${size} * 2); box-shadow: inset 0 0 0 calc(${size} * 2) Canvas; }`,
+    '  /* The Switch loses its track and its handle. The place of the handle shows the state. */',
+    `  ${root} .ant-switch { forced-color-adjust: none; background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }`,
+    `  ${root} .ant-switch .ant-switch-inner > span.ant-switch-inner-unchecked { color: CanvasText; }`,
+    `  ${root} .ant-switch .ant-switch-handle::before { background-color: CanvasText; box-shadow: none; }`,
+    `  ${root} .ant-switch.ant-switch-checked { background: Highlight; }`,
+    `  ${root} .ant-switch.ant-switch-checked .ant-switch-inner > span.ant-switch-inner-checked { color: HighlightText; }`,
+    `  ${root} .ant-switch.ant-switch-checked .ant-switch-handle::before { background-color: HighlightText; }`,
+    `  ${root} .ant-switch.ant-switch-disabled { opacity: 1; background: Canvas; box-shadow: inset 0 0 0 1px GrayText; }`,
+    `  ${root} .ant-switch.ant-switch-disabled.ant-switch-disabled .ant-switch-inner > span { color: GrayText; }`,
+    `  ${root} .ant-switch.ant-switch-disabled .ant-switch-handle::before { background-color: GrayText; }`,
+    '  /* An empty star keeps only its outline. */',
+    `  ${root} .ant-rate-star svg { overflow: visible; fill: Canvas; stroke: CanvasText; stroke-width: 64; }`,
+    `  ${root} :is(.ant-rate-star-full .ant-rate-star-second, .ant-rate-star-half .ant-rate-star-first) svg { fill: CanvasText; }`,
+    `  ${root} .ant-checkbox-indeterminate .ant-checkbox-inner::after { background-color: CanvasText; }`,
+    `  ${root} .ant-checkbox-indeterminate.ant-checkbox-disabled .ant-checkbox-inner::after { background-color: GrayText; }`,
+    '  /* These two draw their mark as a ground too. A system colour keeps it. The open tab is marked by thickness. */',
+    `  ${root} .ant-radio-inner::after { background-color: CanvasText; }`,
+    `  ${root} .ant-radio-disabled .ant-radio-inner::after { background-color: GrayText; }`,
+    `  ${root} .ant-tabs-top > .ant-tabs-nav .ant-tabs-ink-bar { height: calc(${size} * 2); background: CanvasText; }`,
+    '  /* antd turns the tab outline off, and the tab row cuts off what lies outside. So the line goes inside. */',
+    `  ${focused} .ant-tabs-tab .ant-tabs-tab-btn:focus-visible { outline: 2px solid CanvasText; outline-offset: calc(${size} * -1); }`,
+    '}',
+  ].join('\n');
+}
+
 /**
  * Dropdown opening motion (source: dropdown.animation). The Controls task uses this name.
  * The curve is the default curve; the duration is the short dropdown duration (AJA-997). There is no tilt.
@@ -366,6 +477,10 @@ function baseCss(): string {
     'code, kbd, pre, samp { font-family: var(--font-code); }',
     '*, *::before, *::after { box-sizing: border-box; }',
     'img, svg, video { max-width: 100%; height: auto; }',
+    '/* The half star shows one half of a full-size star. The rule above would shrink it into that half. */',
+    '.ant-rate-star-first svg { max-width: none; }',
+    '/* Directional icons mirror horizontally in right-to-left layouts via the central token. */',
+    `${RTL_ICON_SELECTOR} { scale: var(--icon-rtl-scale); }`,
     '/* Text links are underlined, so colour is not the only cue (WCAG 1.4.1). */',
     '/* Specificity (0,3,1) beats the antd `a { text-decoration: none }` rule. If `:where()` resets it, antd wins. */',
     `${TEXT_LINK} { text-decoration: underline; text-underline-offset: 0.15em; }`,
@@ -375,10 +490,10 @@ function baseCss(): string {
 export const DESIGN_STYLE_ID = 'atonota-design';
 
 /** All design CSS: variables, base rules, focus, touch area, motion. */
-export function buildDesignCss(): string {
+export function buildDesignCss(options: DesignCssOptions = {}): string {
   return [
-    block(':root', rootVariables()),
-    block('[data-theme="dark"]', darkVariables()),
+    block(':root', rootVariables(options)),
+    block('[data-theme="dark"]', darkVariables(options)),
     baseCss(),
     controlFixCss(),
     primaryButtonCss(),
@@ -387,13 +502,18 @@ export function buildDesignCss(): string {
     hitTargetCss(),
     popupRadiusCss(),
     segmentedRadiusCss(),
+    chosenContrastCss(),
     dropdownMotionCss(),
     reducedMotionCss(),
+    densityCss(),
   ].join('\n\n');
 }
 
 /** Adds the CSS to the document once. A repeat call updates the same element. */
-export function ensureDesignStyles(doc: Document = document): HTMLStyleElement {
+export function ensureDesignStyles(
+  doc: Document = document,
+  options: DesignCssOptions = {},
+): HTMLStyleElement {
   let el = doc.getElementById(DESIGN_STYLE_ID) as HTMLStyleElement | null;
   if (!el) {
     el = doc.createElement('style');
@@ -403,7 +523,7 @@ export function ensureDesignStyles(doc: Document = document): HTMLStyleElement {
     if (nonce) el.nonce = nonce;
     doc.head.appendChild(el);
   }
-  const css = buildDesignCss();
+  const css = buildDesignCss(options);
   if (el.textContent !== css) {
     el.textContent = css;
   }

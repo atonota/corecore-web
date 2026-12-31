@@ -27,12 +27,24 @@ function renderBox(search: ShellSearchData | undefined, onSubmitted = vi.fn()) {
 }
 
 async function submit(text: string) {
-  const box = screen.getByRole('textbox');
+  const box = screen.getByRole('searchbox');
   await userEvent.type(box, text);
   fireEvent.keyDown(box, { key: 'Enter' });
 }
 
 describe('Komut alanı global arama (G-93)', () => {
+  it('IME yazımı bittiğinde son metni bir kez arar', async () => {
+    const search = vi.fn<ShellSearchData['search']>().mockResolvedValue([]);
+    renderBox({ search });
+    const input = screen.getByRole('searchbox');
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: 'にほん' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(search).not.toHaveBeenCalled();
+    fireEvent.compositionEnd(input, { data: 'にほん' });
+    await waitFor(() => expect(search).toHaveBeenCalledTimes(1));
+    expect(search).toHaveBeenCalledWith('にほん', expect.any(AbortSignal));
+  });
   it('"Ara" kipinde istek sunucu aramasına gider ve sonuçlar bağlantı olur', async () => {
     const search = vi.fn<ShellSearchData['search']>().mockResolvedValue([
       {
@@ -106,9 +118,10 @@ describe('Komut alanı global arama (G-93)', () => {
     expect(signal?.aborted).toBe(true);
   });
 
-  it('arama bağlantısı yoksa istek asistana gider', async () => {
+  it('offers navigation without collecting a query when search is unavailable', () => {
     renderBox(undefined);
-    await submit('izin');
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/asistan'));
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getByText(/Choose a page from the menu/)).toBeVisible();
+    expect(screen.getByTestId('where')).toHaveTextContent('/');
   });
 });

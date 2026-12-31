@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { render } from './test-support/render';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CollectionView } from './CollectionView';
@@ -48,6 +49,26 @@ afterAll(() => {
   mockServer.close();
 });
 describe('collection UI', () => {
+  it('IME yazımı sürerken formu göndermez ve bitince bir kez arar', async () => {
+    const list = vi.fn((request: ListRequest) =>
+      Promise.resolve({
+        data: [{ name: request.filters.length ? 'Sonuç' : 'İlk kayıt' }],
+        hasNextPage: false,
+      }),
+    );
+    mount({ list });
+    await screen.findByText('İlk kayıt');
+    list.mockClear();
+    const input = screen.getByRole('textbox', { name: 'Kayıt ara' });
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: 'に' } });
+    fireEvent.submit(screen.getByRole('search'));
+    fireEvent.change(input, { target: { value: 'にほん' } });
+    fireEvent.compositionEnd(input, { data: 'にほん' });
+    await screen.findByText('Sonuç');
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list.mock.calls[0]?.[0].filters).toContainEqual(['title', 'like', '%にほん%']);
+  });
   it('explains shared URL filters whose fields have no choices', async () => {
     const definition = {
       ...exampleDefinition,
@@ -506,6 +527,16 @@ describe('four-part list and URL state', () => {
     expect(screen.getByText('1 süzgeç etkin')).toBeInTheDocument();
     for (const view of savedViews)
       expect(screen.getByRole('radio', { name: view.label })).not.toBeChecked();
+  });
+
+  it('adds the "Tümü" view first when the given views have none (G-70)', async () => {
+    mountList('', vi.fn(sampleSource().list), [
+      { id: 'bekleyen', label: 'Bekleyenler', query: { filter: 'status', value: 'Açık' } },
+    ]);
+    await screen.findByText('ORNEK-0001');
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((radio) => radio.getAttribute('value'))).toEqual(['tumu', 'bekleyen']);
+    expect(screen.getByRole('radio', { name: 'Tümü' })).toBeChecked();
   });
 
   it('keeps an empty bulk slot until a row is selected', async () => {

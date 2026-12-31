@@ -23,10 +23,11 @@ const GATE = join(ROOT, 'scripts', 'ui-text-gate.mjs');
  * AI Studio files moved to their own text table and the list got shorter.
  * The gate then started scanning three new places and found text on three demo pages (AJA-4033).
  * So the list became 27 files. Nine more genui files left the list (AJA-5871) and two demo pages
- * moved to the catalogue (AJA-4105), leaving 16 files.
+ * moved to the catalogue (AJA-4105), leaving 16 files. Later work left three files: two demo pages
+ * and the shell demo page. They moved to the catalogue (CW-P2), so the list is empty.
  * The limit matches the current file count and only goes down.
  */
-const ALLOW_LIST_MAX = 16;
+const ALLOW_LIST_MAX = 0;
 
 /**
  * The gate loads the TypeScript parser in a child process.
@@ -582,6 +583,36 @@ describe('gömülü metin kapısı', () => {
     },
     SPAWN_TIMEOUT,
   );
+
+  it('ortak pencerenin `confirmLabel` ve `cancelLabel` metnini yakalar (IC-10)', () => {
+    const hits = findEmbeddedText(
+      [
+        'export function A() {',
+        '  return (',
+        '    <ActionDialog',
+        '      confirmLabel="Kaydı sil"',
+        "      cancelLabel={busy ? 'Bekle' : 'Vazgeç'}",
+        "      emptyText={m('empty')}",
+        '    />',
+        '  );',
+        '}',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { text: string }) => h.text)).toEqual(['Kaydı sil', 'Bekle', 'Vazgeç']);
+  });
+
+  it('`Label`, `Title` ya da `Text` ekiyle biten JSX özniteliğindeki metni yakalar', () => {
+    const hits = findEmbeddedText(
+      [
+        'export const A = () => (',
+        '  <Panel emptyLabel="Kayıt yok" dialogTitle="Ayarlar" labelClassName="dar" />',
+        ');',
+      ].join('\n'),
+      'src/x/A.tsx',
+    );
+    expect(hits.map((h: { text: string }) => h.text)).toEqual(['Kayıt yok', 'Ayarlar']);
+  });
 
   it('bileşen parametresinin varsayılan metnini yakalar', () => {
     const hits = findEmbeddedText(

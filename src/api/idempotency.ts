@@ -3,7 +3,7 @@ import { foldCode } from '@/app/locale/code';
 import { ApiError } from './errors';
 
 /**
- * Idempotency key. Contract: `contracts/idempotency.md` in the `metafrappe/backend` repository (AJA-1749).
+ * Idempotency key. Contract: `contracts/idempotency.md` in the `atonota/corecore` repository (AJA-1749).
  *
  * The client creates one key for each user intent. The key lives in `localStorage`.
  * So a second tab sends the same key. The same key goes again after a network error or a timeout.

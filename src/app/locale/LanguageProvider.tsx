@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import {
   useCallback,
   useContext,
@@ -5,6 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 
@@ -13,182 +15,310 @@ import {
   documentLanguageFromLocale,
   resolveDocumentLanguage,
   type DocumentLanguage,
-  type TextDirection,
 } from './document-language';
 import type { SiteFormatting } from './format';
-import type { LocaleTag } from './language';
+import { matchLocale, type LocaleTag } from './language';
 import { LanguageContext, type LanguageState } from './language-context';
+import { localeBundle } from './locale-map';
+import { readContentLanguage, readFormatPreferences, samePreferences } from './preferences';
 import {
-  applyDayjsLocale,
-  isLocaleBundleLoaded,
-  loadLocaleBundle,
-  localeBundle,
-} from './locale-map';
-import {
-  applyPrintPageSize,
-  firstDayOfWeek,
-  printPageSize,
-  type PrintPageSize,
-  type WeekStartDay,
-} from './market';
-import { activePseudoLocale } from './messages';
+  activePseudoLocale,
+  isCatalogReady,
+  loadBundledCatalog,
+  setActiveCatalogSiteUrl,
+  setActiveTenantTerms,
+  subscribeCatalog,
+  syncServerCatalog,
+  type CatalogRemoteSource,
+  type TenantTerms,
+} from './messages';
+import { onCatalogRevalidate } from './messages/remote-catalog';
+import { setActiveCountry } from './number-format';
 
 /** The pseudo language is accepted only in the e2e build. The condition is constant at build time. */
 const PSEUDO_ALLOWED = import.meta.env.MODE === 'e2e';
+const BCP47_TAG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})+$/;
 
-interface ActiveProviderEntry {
-  depth: number;
-  lang: string;
-  dir: TextDirection;
-  pageSize: PrintPageSize;
-  locale: LocaleTag;
-  weekStart: WeekStartDay;
+function normalizeRequestedTag(raw: string | null | undefined, fallback: LocaleTag): string {
+  const cleaned = (raw ?? '').trim().replace(/_/g, '-');
+  if (BCP47_TAG.test(cleaned)) {
+    const [lang = '', ...rest] = cleaned.split('-');
+    const formattedRest = rest.map((part) => (part.length === 2 ? part.toUpperCase() : part));
+    return [lang.toLowerCase(), ...formattedRest].join('-');
+  }
+  return fallback;
 }
+
+/** The chosen language with the BCP 47 tag it was asked for. Text and `<html lang>` change together. */
+type ChosenLanguage = DocumentLanguage & { tag: string };
 
 /**
- * Tracks mounted `LanguageProvider` instances by depth so an isolated inner demo provider
- * (such as `/_demo/locale`) is never overwritten by an outer shell provider.
+ * Keeps the regional tag only from the choice that gave the shown language. Example: `tr-CY` for `tr-TR`.
+ * A skipped choice, such as `de-DE`, must not ask the server for its text catalogue.
  */
-const mountedProviders = new Map<symbol, ActiveProviderEntry>();
+const chosen = (
+  next: DocumentLanguage,
+  ...choices: readonly (string | null | undefined)[]
+): ChosenLanguage => ({
+  ...next,
+  tag: normalizeRequestedTag(
+    choices.find((raw) => matchLocale(raw) === next.locale),
+    next.locale,
+  ),
+});
 
-function deepestEntry(): ActiveProviderEntry | undefined {
-  let best: ActiveProviderEntry | undefined;
-  for (const entry of mountedProviders.values()) {
-    if (!best || entry.depth >= best.depth) best = entry;
-  }
-  return best;
-}
-
-function syncGlobalDocumentAndDayjs(): void {
-  const active = deepestEntry();
-  if (!active) return;
-  applyDocumentLanguage({ lang: active.lang, dir: active.dir });
-  applyPrintPageSize(active.pageSize);
-  applyDayjsLocale(active.locale, active.weekStart);
-}
+/** Keeps the old object when nothing changes, so the screen does not render again. */
+const keepSame = (next: ChosenLanguage) => (prev: ChosenLanguage) =>
+  prev.tag === next.tag &&
+  prev.locale === next.locale &&
+  prev.language === next.language &&
+  prev.lang === next.lang &&
+  prev.dir === next.dir
+    ? prev
+    : next;
 
 /**
  * The app's single language context. The language comes from the user language in the boot data.
  * Before sign-in the language is the fallback language.
- * `<html lang>`, `<html dir>` and `@page { size: ...; }` follow the language and region (IC-14, CW-P6).
- * Only the active locale's antd and Day.js chunk downloads. A language change only changes the
+ * `<html lang>` and `<html dir>` follow the language (IC-14). A language change only changes the
  * visible words: the tree is not remounted, so form drafts stay.
  */
 export function LanguageProvider({
   initialLanguage,
   initialFormatting,
+  initialContentLanguage,
+  initialTerms = null,
+  catalogSource: propCatalogSource,
+  includeModules = true,
+  deferCatalogLoad = false,
+  renderBeforeText = false,
   allowPseudo = PSEUDO_ALLOWED,
   children,
 }: {
+  /** Initial content language (CW-P9). Without it, record text uses the UI language. */
+  initialContentLanguage?: string | null | undefined;
   initialLanguage?: string | null | undefined;
-  /** Initial time zone, currency and region. Tests pass them in here. */
+  /** Initial time zone and currency. Tests pass them in here. */
   initialFormatting?: SiteFormatting | undefined;
+  /** Initial tenant terminology overrides. */
+  initialTerms?: TenantTerms | null | undefined;
+  /** Remote source for versioned message catalogues. Inherits from parent context when omitted. */
+  catalogSource?: CatalogRemoteSource | null | undefined;
+  /** Signed-out screens only need shared control and language labels. */
+  includeModules?: boolean;
+  /** Defers loading the bundled language chunk until session language discovery completes. */
+  deferCatalogLoad?: boolean | undefined;
+  /** Renders the children before the first text arrives. Then `TextGate` must guard each screen. */
+  renderBeforeText?: boolean | undefined;
   /** Accepts the right-to-left pseudo language. Defaults to true only in the e2e build. */
   allowPseudo?: boolean | undefined;
   children: ReactNode;
 }) {
-  const parent = useContext(LanguageContext);
-  const depth = (parent.depth ?? 0) + 1;
-  const [instanceId] = useState(() => Symbol('LanguageProvider'));
-
-  const [resolved, setResolved] = useState<DocumentLanguage>(() =>
-    resolveDocumentLanguage(initialLanguage, { allowPseudo }),
+  const parentContext = useContext(LanguageContext);
+  const [resolved, setResolved] = useState<ChosenLanguage>(() =>
+    chosen(resolveDocumentLanguage(initialLanguage, { allowPseudo }), initialLanguage),
   );
   const urlPseudo = import.meta.env.MODE === 'e2e' ? activePseudoLocale : null;
-  const { locale, language } = resolved;
-  const lang = urlPseudo ? urlPseudo.tag : resolved.lang;
-  const dir = urlPseudo ? urlPseudo.dir : resolved.dir;
+  // Each language's text is its own chunk (CW-P19). The screen keeps the old language until the new
+  // text is in memory. So no screen ever shows a message key, and text read outside a hook is right.
+  const targetCatalog = includeModules ? resolved.locale : localeBundle(resolved.language).intl;
+  const targetReady = useSyncExternalStore(subscribeCatalog, () =>
+    isCatalogReady(targetCatalog, includeModules),
+  );
+  const [shown, setShown] = useState(resolved);
+  if (targetReady && shown !== resolved) setShown(resolved);
+  const textReady = isCatalogReady(includeModules ? shown.locale : shown.language, includeModules);
+  const [opened, setOpened] = useState(textReady);
+  if (textReady && !opened) setOpened(true);
+  // The catalogue whose chunk did not arrive. Choosing a language clears it, so the load starts again.
+  const [failedCatalog, setFailedCatalog] = useState<string>();
+  const catalogKey = includeModules ? targetCatalog : `base:${targetCatalog}`;
+  const failedLanguage =
+    failedCatalog === catalogKey && !targetReady ? resolved.language : undefined;
+  const { locale, language, tag: requestedTag } = shown;
+  const lang = urlPseudo ? urlPseudo.tag : shown.lang;
+  const dir = urlPseudo ? urlPseudo.dir : shown.dir;
   const [formatting, setFormattingState] = useState<SiteFormatting>(() => initialFormatting ?? {});
-  const [bundleRevision, setBundleRevision] = useState(0);
-  const weekStart = firstDayOfWeek({ region: formatting.region, locale });
-  const pageSize = printPageSize({ region: formatting.region });
+  // The `-u-` keywords are a separate axis. Example: `en-GB-u-hc-h12` keeps `en-GB` and adds `h12`.
+  const [tagPreferences, setPreferences] = useState(() => readFormatPreferences(initialLanguage));
+  const preferences = formatting.preferences ?? tagPreferences;
+  const [contentLanguage, setContentLanguageState] = useState(() =>
+    readContentLanguage(initialContentLanguage),
+  );
+  const [terms, setTermsState] = useState<TenantTerms | null>(() => initialTerms ?? null);
+  const [dynamicCatalogSource, setDynamicCatalogSource] = useState<
+    CatalogRemoteSource | null | undefined
+  >(undefined);
 
-  const updateResolved = (next: DocumentLanguage) =>
-    setResolved((prev) =>
-      prev.locale === next.locale && prev.lang === next.lang && prev.dir === next.dir ? prev : next,
-    );
+  const effectiveCatalogSource =
+    propCatalogSource !== undefined
+      ? propCatalogSource
+      : dynamicCatalogSource !== undefined
+        ? dynamicCatalogSource
+        : parentContext.catalogSource;
+
+  // Tenant terms are written for one language. German terms must not enter an English screen.
+  const knownTerms = terms ?? parentContext.terms;
+  const effectiveTerms =
+    knownTerms && matchLocale(knownTerms.language) === locale ? knownTerms : null;
 
   // The functions stay stable. Boot data is not re-requested when the language changes.
   const setLanguage = useCallback<LanguageState['setLanguage']>(
-    (raw, tenant) => updateResolved(resolveDocumentLanguage(raw, { allowPseudo, tenant })),
+    (raw, tenant) => {
+      const nextPreferences = readFormatPreferences(raw);
+      setPreferences((prev) => (samePreferences(prev, nextPreferences) ? prev : nextPreferences));
+      const next = resolveDocumentLanguage(raw, { allowPseudo, tenant });
+      setResolved(keepSame(chosen(next, raw, tenant)));
+      setFailedCatalog(undefined);
+    },
     [allowPseudo],
   );
-  const applyLocale = useCallback<LanguageState['applyLocale']>(
-    (nextLocale: LocaleTag) => updateResolved(documentLanguageFromLocale(nextLocale)),
-    [],
-  );
+  const applyLocale = useCallback<LanguageState['applyLocale']>((nextLocale: LocaleTag) => {
+    setResolved(keepSame(chosen(documentLanguageFromLocale(nextLocale), nextLocale)));
+    setFailedCatalog(undefined);
+  }, []);
   const setFormatting = useCallback<LanguageState['setFormatting']>(
     (next) =>
       setFormattingState((prev) =>
         prev.time_zone === next.time_zone &&
         prev.currency === next.currency &&
         prev.region === next.region &&
-        prev.measurement_system === next.measurement_system
+        prev.country_code === next.country_code &&
+        prev.measurement_system === next.measurement_system &&
+        prev.name_order === next.name_order &&
+        prev.phone_format === next.phone_format &&
+        prev.trend_colors?.increase === next.trend_colors?.increase &&
+        prev.trend_colors?.decrease === next.trend_colors?.decrease &&
+        samePreferences(prev.preferences ?? {}, next.preferences ?? {}) &&
+        prev.country === next.country
           ? prev
           : next,
       ),
     [],
   );
+  const setContentLanguage = useCallback<LanguageState['setContentLanguage']>(
+    (raw) => setContentLanguageState(readContentLanguage(raw)),
+    [],
+  );
+  const setTerms = useCallback<LanguageState['setTerms']>((next) => {
+    setTermsState((prev) => {
+      if (prev === next) return prev;
+      if (
+        prev !== null &&
+        next !== null &&
+        prev.version === next.version &&
+        prev.language === next.language &&
+        prev.overrides.length === next.overrides.length
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, []);
+  const setCatalogSource = useCallback<LanguageState['setCatalogSource']>((next) => {
+    setDynamicCatalogSource((prev) =>
+      prev?.siteUrl === next?.siteUrl && prev?.credentials === next?.credentials ? prev : next,
+    );
+  }, []);
 
-  // Set Day.js locale synchronously before children render when no deeper provider is mounted.
-  const currentDeepest = deepestEntry();
-  if (!currentDeepest || depth >= currentDeepest.depth) {
-    applyDayjsLocale(locale, weekStart);
-  }
+  const { country } = formatting;
+  useEffect(() => country?.applyPaperSize(), [country]);
+
+  // Sync active tenant terms and site URL to the module-level store for non-hook callers.
+  useEffect(() => {
+    setActiveTenantTerms(effectiveTerms);
+  }, [effectiveTerms]);
 
   useEffect(() => {
-    const activeEntry = deepestEntry();
-    if (activeEntry && activeEntry.depth > depth) return;
-    if (isLocaleBundleLoaded(locale)) {
-      syncGlobalDocumentAndDayjs();
-      return;
-    }
-    let active = true;
-    void loadLocaleBundle(locale, { region: formatting.region }).then(
-      () => {
-        if (!active) return;
-        syncGlobalDocumentAndDayjs();
-        setBundleRevision((n) => n + 1);
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [depth, locale, formatting.region, weekStart]);
+    setActiveCatalogSiteUrl(effectiveCatalogSource?.siteUrl);
+  }, [effectiveCatalogSource]);
 
-  const bundle = useMemo(() => {
-    void bundleRevision;
-    return localeBundle(locale, { region: formatting.region });
-  }, [locale, formatting.region, bundleRevision]);
+  // Load only the selected language's bundled chunk once session language discovery settles.
+  useEffect(() => {
+    if (deferCatalogLoad || failedCatalog === catalogKey) return;
+    loadBundledCatalog(targetCatalog, includeModules).catch(() => setFailedCatalog(catalogKey));
+  }, [targetCatalog, deferCatalogLoad, includeModules, failedCatalog, catalogKey]);
+
+  // Fetch and revalidate the server's versioned catalogue bundle (with ETag / If-None-Match).
+  const syncTargetLocale = resolved.tag;
+  useEffect(() => {
+    if (deferCatalogLoad || !effectiveCatalogSource) return undefined;
+    const ctrl = new AbortController();
+    const revalidate = () => {
+      if (ctrl.signal.aborted) return;
+      void syncServerCatalog(effectiveCatalogSource, syncTargetLocale, { signal: ctrl.signal });
+    };
+    revalidate();
+
+    const stopListening = onCatalogRevalidate(revalidate);
+    window.addEventListener('focus', revalidate);
+    window.addEventListener('online', revalidate);
+    return () => {
+      ctrl.abort();
+      stopListening();
+      window.removeEventListener('focus', revalidate);
+      window.removeEventListener('online', revalidate);
+    };
+  }, [deferCatalogLoad, effectiveCatalogSource, syncTargetLocale]);
 
   const value = useMemo<LanguageState>(
     () => ({
       locale,
+      requestedTag,
       language,
       dir,
       setLanguage,
       applyLocale,
       formatting,
       setFormatting,
-      bundle,
-      depth,
+      preferences,
+      contentLanguage,
+      setContentLanguage,
+      terms: effectiveTerms,
+      setTerms,
+      catalogSource: effectiveCatalogSource,
+      setCatalogSource,
+      textReady: opened && textReady,
+      failedLanguage,
     }),
-    [locale, language, dir, setLanguage, applyLocale, formatting, setFormatting, bundle, depth],
+    [
+      locale,
+      requestedTag,
+      language,
+      dir,
+      setLanguage,
+      applyLocale,
+      formatting,
+      setFormatting,
+      preferences,
+      contentLanguage,
+      setContentLanguage,
+      effectiveTerms,
+      setTerms,
+      effectiveCatalogSource,
+      setCatalogSource,
+      opened,
+      textReady,
+      failedLanguage,
+    ],
   );
-
   // Written before paint, so the screen reader never meets the old language.
   useLayoutEffect(() => {
-    mountedProviders.set(instanceId, { depth, lang, dir, pageSize, locale, weekStart });
-    syncGlobalDocumentAndDayjs();
-  }, [depth, instanceId, lang, dir, pageSize, locale, weekStart]);
-
+    applyDocumentLanguage({ lang, dir });
+  }, [lang, dir]);
+  // The format locale (CW-P22). `lang` follows the text catalogue, so Russian still writes English.
+  // This attribute tells the format locale apart, for browser tests and support.
   useLayoutEffect(() => {
-    return () => {
-      mountedProviders.delete(instanceId);
-      syncGlobalDocumentAndDayjs();
-    };
-  }, [instanceId]);
-
-  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+    document.documentElement.dataset['locale'] = locale;
+  }, [locale]);
+  // The Day.js locale is a global setting. It is set before children render,
+  // so the date picker gets the right language on first render.
+  // Repeating the call with the same language changes nothing.
+  dayjs.locale(localeBundle(locale, country).dayjs);
+  setActiveCountry(country);
+  return (
+    <LanguageContext.Provider value={value}>
+      {opened || renderBeforeText ? children : null}
+    </LanguageContext.Provider>
+  );
 }

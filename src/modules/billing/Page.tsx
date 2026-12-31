@@ -1,27 +1,50 @@
 /**
- * Billing details page (AJA-1785, AJA-1733): billing address by billing country, the tax number
- * status and the terms acceptance. Rules are in `model.ts`. Texts are in `messages.ts`.
+ * Billing details page (AJA-1785, AJA-1733, CW-P16, CW-P17): 13-market billing address and tax
+ * number form driven by the server's country format, plus terms acceptance by billing country and
+ * UI language.
  */
 import { Alert } from 'antd';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { Button, Checkbox, Input, Radio, Select } from '@/components/controls';
 
+import { useMessage } from '@/app/locale';
+import { focusIsLost } from '@/components/dialog/focus-return';
+
 import { useModule } from '../context';
 import { ModuleFrame, Section } from '../shared';
-import { useBillingCopy } from './messages';
+import { InvoicesSection } from './InvoicesSection';
+import { Payments, SuspendedNotice } from './Payments';
+import {
+  addressFieldLabel,
+  countryName,
+  languageName,
+  taxFieldLabel,
+  useBillingCopy,
+  useBillingDisplayLocale,
+  useBillingScreenLocale,
+} from './messages';
 import {
   BILLING_COUNTRIES,
   TERMS_ID,
   acceptanceInput,
-  addressFormat,
   buildBillingInput,
+  effectiveAddressValue,
+  hasSubdivisionSelect,
+  shownInOtherLanguage,
+  textSha256,
   validateDraft,
+  validatePostalCode,
+  validateTaxId,
   type AddressField,
   type BillingClient,
+  type BillingDetailsClient,
   type BillingDraft,
+  type CountryBillingFormat,
   type DraftField,
   type FieldErrorKey,
+  type InvoiceClient,
+  type PaymentClient,
   type SavedBilling,
   type TermsAcceptance,
   type TermsText,
@@ -30,22 +53,23 @@ import './billing.css';
 
 const EMPTY_DRAFT: BillingDraft = { kind: 'person', name: '', taxId: '', country: '', address: {} };
 
-/** Loads the billing client once. The client code is not part of the first load. */
-function useBillingClient(): BillingClient | null | undefined {
+/** Loads the billing client. `failed` means the client code did not download. */
+function useBillingClient(attempt: number): BillingClient | null | undefined | 'failed' {
   const load = useModule()?.client?.billing;
-  const [client, setClient] = useState<BillingClient | null | undefined>(load ? undefined : null);
+  const [loaded, setLoaded] = useState<{ attempt: number; client: BillingClient | 'failed' }>();
   useEffect(() => {
     if (!load) return;
     let live = true;
     load().then(
-      (loaded) => live && setClient(loaded),
-      () => live && setClient(null),
+      (client) => live && setLoaded({ attempt, client }),
+      () => live && setLoaded({ attempt, client: 'failed' }),
     );
     return () => {
       live = false;
     };
-  }, [load]);
-  return client;
+  }, [load, attempt]);
+  if (!load) return null;
+  return loaded?.attempt === attempt ? loaded.client : undefined;
 }
 
 interface TextFieldProps {
@@ -100,31 +124,158 @@ function TextField({
   );
 }
 
+interface SelectFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  placeholder: string;
+  options: { value: string; label: string }[];
+  required: boolean;
+  error: FieldErrorKey | undefined;
+  onChange: (value: string) => void;
+}
+
+function SelectField({
+  id,
+  label,
+  value,
+  placeholder,
+  options,
+  required,
+  error,
+  onChange,
+}: SelectFieldProps) {
+  const copy = useBillingCopy();
+  const errorId = `${id}-error`;
+  // antd puts `aria-required` on the Select wrapper, where the role does not allow it.
+  // The combobox input is the element that needs it.
+  useEffect(() => {
+    const combobox = document.getElementById(id);
+    if (!combobox) return;
+    if (required) combobox.setAttribute('aria-required', 'true');
+    else combobox.removeAttribute('aria-required');
+  }, [id, required]);
+  return (
+    <div className="module-stack billing-field">
+      <label htmlFor={id}>{label}</label>
+      <Select<string>
+        id={id}
+        virtual={false}
+        value={value || null}
+        placeholder={placeholder}
+        options={options}
+        {...(error
+          ? {
+              status: 'error' as const,
+              'aria-invalid': true,
+              'aria-describedby': errorId,
+            }
+          : {})}
+        onChange={onChange}
+      />
+      {error && (
+        <p id={errorId} className="billing-error">
+          {copy.errors[error]}
+        </p>
+      )}
+    </div>
+  );
+}
+
+type FormatState =
+  { phase: 'loading' } | { phase: 'ready'; format: CountryBillingFormat } | { phase: 'failed' };
+
 type SaveState =
   | { phase: 'idle' }
   | { phase: 'saving' }
-  | { phase: 'saved'; result: SavedBilling; name: string }
+  | { phase: 'saved'; result: SavedBilling; name: string; draft: BillingDraft }
   | { phase: 'failed' };
 
-function BillingForm({ client }: { client: BillingClient }) {
+function BillingForm({
+  client,
+  onCountryChange,
+}: {
+  client: BillingDetailsClient;
+  onCountryChange: (country: string) => void;
+}) {
   const copy = useBillingCopy();
+  const screenLocale = useBillingScreenLocale();
   const id = useId();
   const [draft, setDraft] = useState<BillingDraft>(EMPTY_DRAFT);
   const [errors, setErrors] = useState<Partial<Record<DraftField, FieldErrorKey>>>({});
-  const [save, setSave] = useState<SaveState>({ phase: 'idle' });
+  const [formatAttempt, setFormatAttempt] = useState(0);
+  const formatRequest = `${draft.country}:${formatAttempt}`;
+  const [loadedFormat, setLoadedFormat] = useState<{ request: string; state: FormatState }>({
+    request: '',
+    state: { phase: 'loading' },
+  });
+  const [saveState, setSave] = useState<SaveState>({ phase: 'idle' });
+  // The result belongs to the draft that was sent. After an edit it no longer fits the form.
+  const save: SaveState =
+    saveState.phase === 'saved' && saveState.draft !== draft ? { phase: 'idle' } : saveState;
+  const form = useRef<HTMLFormElement>(null);
+  const [refusals, setRefusals] = useState(0);
+  useEffect(() => {
+    if (refusals > 0)
+      form.current?.querySelector<HTMLElement>('input[aria-invalid="true"]')?.focus();
+  }, [refusals]);
   const abort = useRef<AbortController | null>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
-  const format = draft.country ? addressFormat(draft.country) : null;
-  const setAddress = (field: AddressField, value: string) =>
+  useEffect(() => {
+    if (!draft.country) return;
+    const controller = new AbortController();
+    client.getCountryFormat(draft.country, { signal: controller.signal }).then(
+      (format) =>
+        !controller.signal.aborted &&
+        setLoadedFormat({ request: formatRequest, state: { phase: 'ready', format } }),
+      () =>
+        !controller.signal.aborted &&
+        setLoadedFormat({ request: formatRequest, state: { phase: 'failed' } }),
+    );
+    return () => controller.abort();
+  }, [client, draft.country, formatRequest]);
+
+  const activeFormat: FormatState | null = !draft.country
+    ? null
+    : loadedFormat.request === formatRequest
+      ? loadedFormat.state
+      : { phase: 'loading' };
+  const readyFormat = activeFormat?.phase === 'ready' ? activeFormat.format : null;
+
+  const countryOptions = useMemo(
+    () =>
+      BILLING_COUNTRIES.map((code) => ({
+        value: code,
+        label: countryName(code, screenLocale),
+      })),
+    [screenLocale],
+  );
+
+  const clearFieldError = (field: DraftField) =>
+    setErrors((current) => {
+      if (!current[field]) return current;
+      return Object.fromEntries(
+        Object.entries(current).filter(([key]) => key !== field),
+      ) as Partial<Record<DraftField, FieldErrorKey>>;
+    });
+
+  const setAddress = (field: AddressField, value: string) => {
     setDraft((current) => ({ ...current, address: { ...current.address, [field]: value } }));
+    clearFieldError(field);
+  };
+
+  const liveTaxError = validateTaxId(draft.taxId, readyFormat);
+  const livePostalError = validatePostalCode(draft.address.postal_code, readyFormat);
 
   const submit = async () => {
-    if (save.phase === 'saving') return;
-    const found = validateDraft(draft);
+    if (save.phase === 'saving' || activeFormat?.phase === 'loading') return;
+    if (activeFormat?.phase === 'failed') return;
+    const found = validateDraft(draft, readyFormat);
     setErrors(found);
-    if (Object.keys(found).length > 0) {
+    if (Object.keys(found).length > 0 || !readyFormat) {
       setSave({ phase: 'idle' });
+      setRefusals((count) => count + 1);
       return;
     }
     abort.current?.abort();
@@ -132,10 +283,11 @@ function BillingForm({ client }: { client: BillingClient }) {
     abort.current = controller;
     setSave({ phase: 'saving' });
     try {
-      const result = await client.saveBillingDraft(buildBillingInput(draft), {
+      const result = await client.saveBillingDraft(buildBillingInput(draft, readyFormat), {
         signal: controller.signal,
       });
-      if (!controller.signal.aborted) setSave({ phase: 'saved', result, name: draft.name.trim() });
+      if (!controller.signal.aborted)
+        setSave({ phase: 'saved', result, name: draft.name.trim(), draft });
     } catch {
       // The draft stays in the form. Nothing is cleared.
       if (!controller.signal.aborted) setSave({ phase: 'failed' });
@@ -146,6 +298,7 @@ function BillingForm({ client }: { client: BillingClient }) {
   return (
     <Section title={copy.billingSection}>
       <form
+        ref={form}
         className="module-stack billing-form"
         noValidate
         onSubmit={(event) => {
@@ -171,61 +324,90 @@ function BillingForm({ client }: { client: BillingClient }) {
           required
           error={errors.name}
           autoComplete={draft.kind === 'company' ? 'organization' : 'name'}
-          onChange={(name) => setDraft((current) => ({ ...current, name }))}
+          onChange={(name) => {
+            setDraft((current) => ({ ...current, name }));
+            clearFieldError('name');
+          }}
+        />
+        <SelectField
+          id={`${id}-country`}
+          label={copy.country}
+          value={draft.country}
+          placeholder={copy.countryPlaceholder}
+          options={countryOptions}
+          required
+          error={errors.country}
+          onChange={(country) => {
+            setDraft((current) => ({ ...current, country }));
+            // The terms follow the billing country (CW-P16).
+            onCountryChange(country);
+            // Errors of the previous country format no longer apply.
+            setErrors((current) => (current.name ? { name: current.name } : {}));
+          }}
         />
         <TextField
           id={`${id}-tax`}
-          label={copy.taxId}
+          label={taxFieldLabel(copy, readyFormat)}
           value={draft.taxId}
           required={false}
-          error={undefined}
-          onChange={(taxId) => setDraft((current) => ({ ...current, taxId }))}
+          error={liveTaxError ?? errors.taxId}
+          onChange={(taxId) => {
+            setDraft((current) => ({ ...current, taxId }));
+            clearFieldError('taxId');
+          }}
         />
-        <div className="module-stack billing-field">
-          <label htmlFor={`${id}-country`}>{copy.country}</label>
-          <Select<string>
-            id={`${id}-country`}
-            value={draft.country || null}
-            placeholder={copy.countryPlaceholder}
-            options={BILLING_COUNTRIES.map((code) => ({
-              value: code,
-              label: copy.countries[code],
-            }))}
-            aria-required
-            {...(errors.country
-              ? {
-                  status: 'error' as const,
-                  'aria-invalid': true,
-                  'aria-describedby': `${id}-country-error`,
-                }
-              : {})}
-            onChange={(country) => {
-              setDraft((current) => ({ ...current, country }));
-              // Errors of the old format no longer apply.
-              setErrors((current) => (current.name ? { name: current.name } : {}));
-            }}
-          />
-          {errors.country && (
-            <p id={`${id}-country-error`} className="billing-error">
-              {copy.errors[errors.country]}
-            </p>
-          )}
-        </div>
-        {format?.fields.map((field) => (
-          <TextField
-            key={`${draft.country === 'TR' ? 'TR' : 'default'}-${field}`}
-            id={`${id}-${field}`}
-            label={copy.fields[field]}
-            value={draft.address[field] ?? ''}
-            required={format.required.includes(field)}
-            error={errors[field]}
-            onChange={(value) => setAddress(field, value)}
-          />
-        ))}
+        {activeFormat?.phase === 'loading' && <p role="status">{copy.formatLoading}</p>}
+        {activeFormat?.phase === 'failed' && (
+          <div className="module-stack">
+            <Alert role="alert" type="error" message={copy.formatFailed} />
+            <div className="module-actions">
+              <Button onClick={() => setFormatAttempt((count) => count + 1)}>{copy.retry}</Button>
+            </div>
+          </div>
+        )}
+        {readyFormat?.fields.map((field) => {
+          const label = addressFieldLabel(copy, field, readyFormat);
+          const required = readyFormat.required.includes(field);
+          const value = effectiveAddressValue(field, draft.address[field], readyFormat);
+          const fieldError =
+            field === 'postal_code' ? (livePostalError ?? errors.postal_code) : errors[field];
+
+          if (hasSubdivisionSelect(field, readyFormat)) {
+            return (
+              <SelectField
+                key={`${readyFormat.billing_country}-${field}`}
+                id={`${id}-${field}`}
+                label={label}
+                value={value}
+                placeholder={copy.subdivisionPlaceholder}
+                options={readyFormat.subdivisions.map((item) => ({
+                  value: item.code,
+                  label: item.name,
+                }))}
+                required={required}
+                error={fieldError}
+                onChange={(nextValue) => setAddress(field, nextValue)}
+              />
+            );
+          }
+
+          return (
+            <TextField
+              key={`${readyFormat.billing_country}-${field}`}
+              id={`${id}-${field}`}
+              label={label}
+              value={value}
+              required={required}
+              error={fieldError}
+              onChange={(nextValue) => setAddress(field, nextValue)}
+            />
+          );
+        })}
         <div className="module-actions">
           <Button
             type="primary"
             htmlType="submit"
+            disabled={activeFormat?.phase === 'loading' || activeFormat?.phase === 'failed'}
             loading={save.phase === 'saving'}
             aria-busy={save.phase === 'saving' || undefined}
           >
@@ -266,65 +448,145 @@ type AcceptState =
   | { phase: 'idle' }
   | { phase: 'sending' }
   | { phase: 'done'; record: TermsAcceptance }
+  | { phase: 'mismatch' }
   | { phase: 'failed' };
 
-function TermsPanel({ client }: { client: BillingClient }) {
+/** One shown text: country, language, version and the server digest. A new text has a new key. */
+function textKey(text: TermsText): string {
+  return [text.jurisdiction, text.locale, text.terms_version, text.text_sha256].join(':');
+}
+
+/**
+ * Terms of the billing country in the UI language (CW-P16). The server picks the text. If the
+ * country has no text in the UI language, the screen says which language it shows.
+ * The acceptance carries the SHA-256 digest of the text drawn on the screen.
+ */
+function TermsPanel({ client, country }: { client: BillingDetailsClient; country: string }) {
   const copy = useBillingCopy();
-  const locale = useModule()?.locale ?? 'en';
+  const asked = useBillingDisplayLocale();
+  const screenLanguage = useBillingScreenLocale();
   const id = useId();
   const [attempt, setAttempt] = useState(0);
-  const request = `${locale}:${attempt}`;
-  // The loaded text belongs to one language. A new language hides the old text at once,
-  // so the old text can no longer be accepted.
-  const [loaded, setLoaded] = useState<{ request: string; state: TermsState }>({
+  const request = `${country}:${asked}:${attempt}`;
+  // The loaded text belongs to one country and one language. A new request hides the old text at
+  // once, so the old text can no longer be accepted.
+  // `load` counts the answers. Every answer is a new showing, even with the same text.
+  const [loaded, setLoaded] = useState<{ request: string; load: number; state: TermsState }>({
     request: '',
+    load: 0,
     state: { phase: 'loading' },
   });
+  const loads = useRef(0);
   const terms: TermsState = loaded.request === request ? loaded.state : { phase: 'loading' };
-  // The tick belongs to the text it was given for. A new text needs a new tick.
+  const shownKey = terms.phase === 'ready' ? `${loaded.load}|${textKey(terms.text)}` : null;
+  // The tick and the acceptance belong to one showing of one text. A new showing needs both
+  // again. Example: the user goes from DE to GB and back to DE. The DE tick does not come back.
   const [agreedTo, setAgreedTo] = useState<string | null>(null);
-  const shownKey =
-    terms.phase === 'ready' ? `${terms.text.locale}:${terms.text.terms_version}` : null;
   const agreed = shownKey !== null && agreedTo === shownKey;
-  const [accept, setAccept] = useState<AcceptState>({ phase: 'idle' });
+  const [acceptFor, setAcceptFor] = useState<{ key: string | null; state: AcceptState }>({
+    key: null,
+    state: { phase: 'idle' },
+  });
+  const accept: AcceptState = acceptFor.key === shownKey ? acceptFor.state : { phase: 'idle' };
+  const body = useRef<HTMLParagraphElement | null>(null);
+  // The pressed button leaves the page with its result. The section title takes the lost focus.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const ended = accept.phase === 'done' || accept.phase === 'mismatch';
+  useEffect(() => {
+    if (ended && focusIsLost()) heading.current?.focus();
+  }, [ended]);
+  const loadAgain = () => {
+    heading.current?.focus();
+    setAttempt((count) => count + 1);
+  };
+  // The key of the showing on the screen. A pending acceptance checks it before it changes state.
+  // A new showing cancels the pending acceptance request of the old one.
+  const current = useRef<string | null>(null);
+  const pending = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    current.current = shownKey;
+    return () => {
+      current.current = null;
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [shownKey]);
 
   useEffect(() => {
+    if (!country) return;
     const controller = new AbortController();
-    client.getTerms(TERMS_ID, locale, { signal: controller.signal }).then(
-      (text) =>
-        !controller.signal.aborted && setLoaded({ request, state: { phase: 'ready', text } }),
-      () => !controller.signal.aborted && setLoaded({ request, state: { phase: 'failed' } }),
+    client.getTerms(TERMS_ID, { country, locale: asked }, { signal: controller.signal }).then(
+      (text) => {
+        if (controller.signal.aborted) return;
+        loads.current += 1;
+        setLoaded({ request, load: loads.current, state: { phase: 'ready', text } });
+      },
+      () =>
+        !controller.signal.aborted &&
+        setLoaded({ request, load: loads.current, state: { phase: 'failed' } }),
     );
     return () => controller.abort();
-  }, [client, locale, request]);
+  }, [client, country, asked, request]);
 
   const send = useCallback(
-    async (shown: TermsText) => {
-      setAccept({ phase: 'sending' });
+    async (shown: TermsText, key: string) => {
+      const set = (state: AcceptState) => {
+        // A result for an old text is dropped. The new text is on the screen.
+        if (current.current === key) setAcceptFor({ key, state });
+      };
+      set({ phase: 'sending' });
       try {
-        const record = await client.acceptTerms(acceptanceInput(shown), {});
-        setAccept({ phase: 'done', record });
+        // The digest comes from the drawn text, not from the server answer.
+        const drawn = body.current?.textContent ?? '';
+        const digest = await textSha256(drawn);
+        if (digest !== shown.text_sha256) {
+          set({ phase: 'mismatch' });
+          return;
+        }
+        if (current.current !== key) return;
+        const controller = new AbortController();
+        pending.current = controller;
+        const record = await client.acceptTerms(acceptanceInput(shown, digest), {
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) set({ phase: 'done', record });
       } catch {
-        setAccept({ phase: 'failed' });
+        set({ phase: 'failed' });
       }
     },
     [client],
   );
 
+  if (!country) {
+    return (
+      <Section title={copy.termsSection}>
+        <p role="status">{copy.termsNeedCountry}</p>
+      </Section>
+    );
+  }
   return (
-    <Section title={copy.termsSection}>
+    <Section title={copy.termsSection} headingRef={heading}>
       {terms.phase === 'loading' && <p role="status">{copy.termsLoading}</p>}
       {terms.phase === 'failed' && (
         <div className="module-stack">
           <Alert role="alert" type="error" message={copy.termsFailed} />
           <div className="module-actions">
-            <Button onClick={() => setAttempt((count) => count + 1)}>{copy.retry}</Button>
+            <Button onClick={loadAgain}>{copy.retry}</Button>
           </div>
         </div>
       )}
       {terms.phase === 'ready' && (
-        <div className="module-stack billing-terms" lang={terms.text.locale}>
-          <h3>{terms.text.title}</h3>
+        <div className="module-stack billing-terms">
+          {shownInOtherLanguage(asked, terms.text.locale) && (
+            <Alert
+              role="status"
+              type="info"
+              message={copy.otherLanguage(
+                languageName(asked, screenLanguage),
+                languageName(terms.text.locale, screenLanguage),
+              )}
+            />
+          )}
           <dl className="billing-summary">
             <div>
               <dt>{copy.version}</dt>
@@ -332,24 +594,34 @@ function TermsPanel({ client }: { client: BillingClient }) {
             </div>
             <div>
               <dt>{copy.language}</dt>
-              <dd>{copy.languages[terms.text.locale]}</dd>
+              <dd>{languageName(terms.text.locale, screenLanguage)}</dd>
             </div>
           </dl>
-          <p className="billing-terms-body">{terms.text.body}</p>
+          <p ref={body} className="billing-terms-body" lang={terms.text.locale}>
+            {terms.text.text}
+          </p>
           {accept.phase === 'done' ? (
             <Alert
               role="status"
               type="success"
               message={copy.accepted(
                 accept.record.terms_version,
-                copy.languages[accept.record.shown_locale === 'tr' ? 'tr' : 'en'],
+                languageName(accept.record.shown_locale, screenLanguage),
               )}
             />
+          ) : accept.phase === 'mismatch' ? (
+            <div className="module-stack">
+              <Alert role="alert" type="error" message={copy.digestMismatch} />
+              <div className="module-actions">
+                <Button onClick={loadAgain}>{copy.reload}</Button>
+              </div>
+            </div>
           ) : (
             <>
               <Checkbox
                 id={`${id}-agree`}
                 checked={agreed}
+                disabled={accept.phase === 'sending'}
                 onChange={(event) => setAgreedTo(event.target.checked ? shownKey : null)}
               >
                 {copy.agree}
@@ -359,7 +631,11 @@ function TermsPanel({ client }: { client: BillingClient }) {
                   type="primary"
                   disabled={!agreed}
                   loading={accept.phase === 'sending'}
-                  onClick={accept.phase === 'sending' ? undefined : () => void send(terms.text)}
+                  onClick={
+                    accept.phase === 'sending'
+                      ? undefined
+                      : () => shownKey && void send(terms.text, shownKey)
+                  }
                 >
                   {accept.phase === 'sending' ? copy.accepting : copy.accept}
                 </Button>
@@ -375,18 +651,68 @@ function TermsPanel({ client }: { client: BillingClient }) {
   );
 }
 
+/** The details form works only with a client that has all details calls. */
+function detailsOf(client: BillingClient): BillingDetailsClient | null {
+  const { getCountryFormat, saveBillingDraft, getTerms, acceptTerms } = client;
+  return getCountryFormat && saveBillingDraft && getTerms && acceptTerms
+    ? { getCountryFormat, saveBillingDraft, getTerms, acceptTerms }
+    : null;
+}
+
+/** The invoices section works only with a client that has all invoice calls (CW-P34). */
+function invoicesOf(client: BillingClient): InvoiceClient | null {
+  const { listInvoices, upcomingInvoice, invoicePdfUrl, hasBillingAccess } = client;
+  return listInvoices && upcomingInvoice && invoicePdfUrl && hasBillingAccess
+    ? { listInvoices, upcomingInvoice, invoicePdfUrl, hasBillingAccess }
+    : null;
+}
+
+/**
+ * The payment section works only with a client that has the payment calls.
+ * `PaymentClient` comes as a whole, so one call stands for all of them.
+ */
+function paymentsOf(client: BillingClient): PaymentClient | null {
+  return client.paymentSummary ? (client as PaymentClient) : null;
+}
+
 export default function BillingPage() {
   const copy = useBillingCopy();
-  const client = useBillingClient();
+  const m = useMessage();
+  const [attempt, setAttempt] = useState(0);
+  const loaded = useBillingClient(attempt);
+  const client = loaded === 'failed' ? null : loaded;
+  const details = useMemo(() => (client ? detailsOf(client) : null), [client]);
+  const invoices = useMemo(() => (client ? invoicesOf(client) : null), [client]);
+  const payments = useMemo(() => (client ? paymentsOf(client) : null), [client]);
+  const [suspended, setSuspended] = useState(false);
+  const language = useBillingDisplayLocale();
+  const [country, setCountry] = useState('');
   return (
     <ModuleFrame title={copy.title}>
       <div className="module-stack billing-page">
-        <p>{copy.intro}</p>
-        {client === undefined && <p role="status">{copy.termsLoading}</p>}
-        {client && (
+        {payments && suspended && <SuspendedNotice />}
+        {loaded === undefined && <p role="status">{m('billing.page.loading')}</p>}
+        {/* CW-P34-D: without the live setting there are no invoice calls. No request goes to Press. */}
+        {(loaded === null || (client && !invoices)) && (
+          <Alert role="status" type="info" message={m('billing.live.off')} />
+        )}
+        {loaded === 'failed' && (
+          <div className="module-stack">
+            <Alert role="alert" type="error" message={m('billing.client.failed')} />
+            <div className="module-actions">
+              <Button onClick={() => setAttempt((n) => n + 1)}>
+                {m('billing.invoices.retry.action')}
+              </Button>
+            </div>
+          </div>
+        )}
+        {invoices && <InvoicesSection client={invoices} />}
+        {payments && <Payments client={payments} onSuspended={setSuspended} />}
+        {details && (
           <>
-            <BillingForm client={client} />
-            <TermsPanel client={client} />
+            <p>{copy.intro}</p>
+            <BillingForm client={details} onCountryChange={setCountry} />
+            <TermsPanel key={`${country}:${language}`} client={details} country={country} />
           </>
         )}
       </div>

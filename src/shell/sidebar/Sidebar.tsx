@@ -1,14 +1,15 @@
 import { Sparkle } from '@phosphor-icons/react';
 import { Tooltip } from 'antd';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
-import { useLanguage } from '@/app/locale';
+import { useLanguage, useTenantTerms, useMessage } from '@/app/locale';
 
 import type { QuickAction } from '../nav';
 import { groupNavigation, localizeNav } from '../nav';
+import { productLeaves } from '../productNav';
+import type { ShellProduct } from '../products';
 import { hasDeeperLink, isPathActive } from '../navMatch';
-import { t } from '../messages';
 import { routes } from '../paths';
 import type { Agent, NavEntry, NavGroup, NavLeaf } from '../sampleData';
 import { shellTokens } from '../tokens';
@@ -23,11 +24,20 @@ import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 export type SidebarVariant = 'solid' | 'rail';
 
+/**
+ * Place of the product group. `before`: before administration. `last`: at the end, because the
+ * products came after administration was drawn. `wait`: administration waits for the products.
+ */
+export type ProductsPlace = 'before' | 'last' | 'wait';
+
 export interface SidebarProps {
   variant: SidebarVariant;
   onVariantChange: (v: SidebarVariant) => void;
   nav: NavEntry[];
   agents: Agent[];
+  /** Workspace products, for example mail. They appear only in the grouped menu. If empty, no group. */
+  products?: readonly ShellProduct[];
+  productsPlace?: ProductsPlace;
   /** Workspaces. If absent, only the logo is shown. */
   workspaces?: ShellWorkspaceData | undefined;
   /** Quick actions of the command box. If empty, the section is not rendered. */
@@ -36,12 +46,16 @@ export interface SidebarProps {
   credit?: ShellCredit | null;
   /** Phone shell. The flyout opens below the item. */
   compact?: boolean;
+  /** AI contract: neither menu variant may offer tenant record search to operators. */
+  operatorMode?: boolean;
   /** Called on navigating to a page. On phones it closes the drawer. */
   onNavigate?: (() => void) | undefined;
   /** Live work is grouped by task. The isolated legacy demo retains its flyouts. */
   grouped?: boolean;
   commandMode?: CommandMode;
   onCommandModeChange?: (mode: CommandMode) => void;
+  /** Same-origin tenant logo path from bootstrap branding (G-67). */
+  logoUrl?: string | null | undefined;
 }
 
 interface OpenState {
@@ -56,22 +70,28 @@ export function Sidebar({
   onVariantChange,
   nav: sourceNav,
   agents,
+  products = [],
+  productsPlace = 'before',
   workspaces,
   quickActions = [],
   credit = null,
   compact = false,
+  operatorMode = false,
   onNavigate,
   grouped = false,
   commandMode,
   onCommandModeChange,
+  logoUrl,
 }: SidebarProps) {
+  const m = useMessage();
   // Rail, the right-hand panel and the gliding background come from the wide-screen chunk.
   // Until it arrives the sidebar is drawn solid (AJA-3667).
   const kit = useWideKit(!compact);
   const rail = variant === 'rail' && kit !== null;
-  // The menu follows the account's language (AJA-3611). The page text does the same.
+  // The menu follows the account's language and tenant terms (AJA-3611, CW-P19).
   const language = useLanguage();
-  const nav = useMemo(() => localizeNav(sourceNav, language), [sourceNav, language]);
+  const terms = useTenantTerms();
+  const nav = useMemo(() => localizeNav(sourceNav, language, terms), [sourceNav, language, terms]);
   const [open, setOpen] = useState<OpenState | null>(null);
   const openTimer = useRef<number | undefined>(undefined);
   const closeTimer = useRef<number | undefined>(undefined);
@@ -200,7 +220,7 @@ export function Sidebar({
         ),
       })),
       ai: {
-        label: t.nav.aiAction(g.label),
+        label: m('shell.nav.aiAction', { name: g.label }),
         onClick: () => {
           navigate(routes.assistant(), { state: { q: '', context: g.id } });
           handleNavigate();
@@ -225,7 +245,6 @@ export function Sidebar({
     // The badge text joins the link name. Example: "Pending: 2 pending tasks".
     const badgeText = l.badge !== undefined && l.badgeLabel ? l.badgeLabel : undefined;
     const props = {
-      to: l.to,
       className: 'shell-item',
       'data-nav-link': '',
       'data-sb-top': '',
@@ -254,13 +273,18 @@ export function Sidebar({
           ))}
       </>
     );
-    // A task link (for example a new request) is never the current page. It has no aria-current.
-    const link = l.action ? (
-      <Link {...props} data-nav-task="">
+    // A task link (for example a new request) is the current page only on its own address (AJA-6599).
+    // An external page is a plain anchor: the browser loads it and the panel prefix is not added.
+    const link = l.external ? (
+      <a {...props} href={l.to}>
         {body}
-      </Link>
+      </a>
+    ) : l.action ? (
+      <NavLink {...props} to={l.to} end data-nav-task="">
+        {body}
+      </NavLink>
     ) : (
-      <NavLink {...props} end={l.to === '/' || hasDeeperLink(l.to, leafPaths)}>
+      <NavLink {...props} to={l.to} end={l.to === '/' || hasDeeperLink(l.to, leafPaths)}>
         {body}
       </NavLink>
     );
@@ -278,7 +302,7 @@ export function Sidebar({
   };
 
   const renderAgent = (a: Agent) => {
-    const statusText = t.agents.status[a.status];
+    const statusText = m(`shell.agent.${a.status}`);
     const content: FlyoutContent = {
       title: a.name,
       wide: true,
@@ -289,7 +313,7 @@ export function Sidebar({
             {statusText}
           </p>
           <p>{a.task}</p>
-          <p className="shell-muted">{t.agents.lastEvent(a.lastEvent)}</p>
+          <p className="shell-muted">{m('shell.agent.lastEvent', { when: a.lastEvent })}</p>
         </div>
       ),
       items: [
@@ -303,7 +327,7 @@ export function Sidebar({
               onClick={handleNavigate}
               {...itemProps}
             >
-              <span className="shell-lb">{t.agents.open}</span>
+              <span className="shell-lb">{m('shell.agent.open')}</span>
             </NavLink>
           ),
         },
@@ -323,6 +347,20 @@ export function Sidebar({
     );
   };
 
+  // The products come after the review group and before administration. Late products go to the end.
+  const groupedSections = () => {
+    const sections = groupNavigation(nav, language, terms);
+    const at = sections.findIndex((section) => section.id === 'management');
+    if (productsPlace === 'wait') return at < 0 ? sections : sections.slice(0, at);
+    if (products.length === 0) return sections;
+    sections.splice(at < 0 || productsPlace === 'last' ? sections.length : at, 0, {
+      id: 'products',
+      label: m('shell.products.title'),
+      children: productLeaves(products, m),
+    });
+    return sections;
+  };
+
   return (
     <div
       ref={rootRef}
@@ -333,80 +371,90 @@ export function Sidebar({
       data-wide={kit ? 'ready' : undefined}
     >
       <div className="shell-sb-top">
-        <WorkspaceSwitcher rail={rail} data={workspaces} />
+        <WorkspaceSwitcher rail={rail} data={workspaces} logoUrl={logoUrl} />
         {kit && (
           <kit.RailToggle rail={rail} onToggle={() => onVariantChange(rail ? 'solid' : 'rail')} />
         )}
       </div>
 
-      <div className="shell-sb-scroll">
-        {/* Mock-up AJA-880: the wide sidebar has no command field. The phone menu keeps it for "Ara". */}
-        {compact && (
-          <CommandBox
-            actions={quickActions}
-            mode={commandMode}
-            onModeChange={onCommandModeChange}
-            {...(onNavigate ? { onSubmitted: onNavigate } : {})}
-          />
-        )}
-
-        <nav aria-label={t.nav.label} className="shell-glide-host" onKeyDown={onNavKeyDown}>
-          {kit && <kit.GlideLayer />}
-          {rail && (
-            <ul className="shell-list">
-              <FlyoutItem
-                {...flyProps(COMMAND_ID)}
-                label={t.command.label}
-                icon={Sparkle}
-                active={false}
-                content={{
-                  title: t.command.label,
-                  wide: true,
-                  body: (
-                    <CommandBox
-                      actions={quickActions}
-                      mode={commandMode}
-                      onModeChange={onCommandModeChange}
-                      onSubmitted={handleNavigate}
-                    />
-                  ),
-                  items: [],
-                }}
-              />
-            </ul>
+      {/* On a phone this whole part scrolls below the header. On a wide screen only the menu scrolls. */}
+      <div className="shell-sb-body">
+        <div className="shell-sb-scroll">
+          {/* Mock-up AJA-880: the wide sidebar has no command field. The phone menu keeps it for "Ara". */}
+          {compact && !operatorMode && (
+            <CommandBox
+              actions={quickActions}
+              mode={commandMode}
+              onModeChange={onCommandModeChange}
+              {...(onNavigate ? { onSubmitted: onNavigate } : {})}
+            />
           )}
-          {grouped ? (
-            groupNavigation(nav, language).map((section) => (
-              <Fragment key={section.id}>
-                <h2 id={`${baseId}-${section.id}`} className={rail ? 'shell-vh' : 'shell-sec'}>
-                  {section.label}
-                </h2>
-                <ul className="shell-list" aria-labelledby={`${baseId}-${section.id}`}>
-                  {section.children.map(renderLeaf)}
-                </ul>
-              </Fragment>
-            ))
-          ) : (
-            <>
-              {!rail && <h2 className="shell-sec">{t.nav.sectionMain}</h2>}
+
+          <nav
+            aria-label={m('shell.nav.label')}
+            className="shell-glide-host"
+            onKeyDown={onNavKeyDown}
+          >
+            {kit && <kit.GlideLayer />}
+            {rail && !operatorMode && (
               <ul className="shell-list">
-                {nav.map((e) => (e.kind === 'group' ? renderGroup(e) : renderLeaf(e)))}
+                <FlyoutItem
+                  {...flyProps(COMMAND_ID)}
+                  label={m('shell.command.label')}
+                  icon={Sparkle}
+                  active={false}
+                  content={{
+                    title: m('shell.command.label'),
+                    wide: true,
+                    body: (
+                      <CommandBox
+                        actions={quickActions}
+                        mode={commandMode}
+                        onModeChange={onCommandModeChange}
+                        onSubmitted={handleNavigate}
+                      />
+                    ),
+                    items: [],
+                  }}
+                />
               </ul>
-            </>
-          )}
-          {/* Without agent data the section is hidden. No made-up agents are shown. */}
-          {agents.length > 0 && (
-            <>
-              {!rail && <h2 className="shell-sec">{t.nav.sectionAgents}</h2>}
-              <ul className="shell-list" aria-label={rail ? t.nav.sectionAgents : undefined}>
-                {agents.map(renderAgent)}
-              </ul>
-            </>
-          )}
-        </nav>
-      </div>
+            )}
+            {grouped ? (
+              groupedSections().map((section) => (
+                <Fragment key={section.id}>
+                  <h2 id={`${baseId}-${section.id}`} className={rail ? 'shell-vh' : 'shell-sec'}>
+                    {section.label}
+                  </h2>
+                  <ul className="shell-list" aria-labelledby={`${baseId}-${section.id}`}>
+                    {section.children.map(renderLeaf)}
+                  </ul>
+                </Fragment>
+              ))
+            ) : (
+              <>
+                {!rail && <h2 className="shell-sec">{m('shell.nav.sectionMain')}</h2>}
+                <ul className="shell-list">
+                  {nav.map((e) => (e.kind === 'group' ? renderGroup(e) : renderLeaf(e)))}
+                </ul>
+              </>
+            )}
+            {/* Without agent data the section is hidden. No made-up agents are shown. */}
+            {agents.length > 0 && (
+              <>
+                {!rail && <h2 className="shell-sec">{m('shell.nav.sectionAgents')}</h2>}
+                <ul
+                  className="shell-list"
+                  aria-label={rail ? m('shell.nav.sectionAgents') : undefined}
+                >
+                  {agents.map(renderAgent)}
+                </ul>
+              </>
+            )}
+          </nav>
+        </div>
 
-      <SidebarFooter rail={rail} credit={credit} />
+        <SidebarFooter rail={rail} credit={credit} />
+      </div>
     </div>
   );
 }

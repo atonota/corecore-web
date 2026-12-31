@@ -46,6 +46,8 @@ const FROM_PANEL_CSS = [
   'space-xl',
   'space-xxl',
   'form-max-width',
+  'help-panel-width',
+  'content-min-width',
   'card-padding',
   'icon-size',
   'radius',
@@ -141,6 +143,7 @@ export const PANEL_ONLY_NAMES: readonly string[] = [
   'color-text-secondary',
   'color-draft-bg',
   'color-draft-text',
+  'icon-rtl-scale',
 ];
 
 export interface SharedTokens {

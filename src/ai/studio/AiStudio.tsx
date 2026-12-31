@@ -12,13 +12,15 @@ import {
   ThumbsUp,
   UploadSimple,
 } from '@phosphor-icons/react';
-import { App, Button, Drawer, Tag } from 'antd';
+import { App, Button, Tag } from 'antd';
 import type { GetProp } from 'antd';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
 import { useLanguage } from '@/app/locale';
+import { rtlIconProps } from '@/design/icon-direction';
 
+import { SidePanel } from '@/components/dialog';
 import type { GenUIAction, GenUIActionResult } from '@/genui';
 import { useGenuiVars } from '@/genui/useGenuiVars';
 
@@ -145,12 +147,12 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
   // Decisions come from the conversation history. Blocks stay locked after switching away and back.
   const decisions = useMemo(() => decisionsOf(messages.map((m) => m.message)), [messages]);
 
-  const latestSteps = useMemo(() => {
+  const latestReply = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       const m = messages[i]?.message;
-      if (m?.role === 'assistant') return m.steps;
+      if (m?.role === 'assistant') return m;
     }
-    return [];
+    return undefined;
   }, [messages]);
 
   const submit = useCallback(
@@ -179,21 +181,22 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
     (action: GenUIAction): GenUIActionResult => {
       if (action.kind === 'ask') return submit(action.text);
       // At the approval step the user's approval is written to the flow. Only then does the apply step open.
-      const result = send(actionToMessage(action));
+      const result = send(actionToMessage(action, t));
       if (result === 'accepted' && action.decision === 'approved') approve();
       return result;
     },
-    [approve, send, submit],
+    [approve, send, submit, t],
   );
 
   const switchTo = (key: string) => {
+    // The open chat needs no change. The drawer still closes, so the choice has an answer.
+    setLeftOpen(false);
     if (key === activeKey) return;
     // The running reply stops here. Its late chunks do not reach the next conversation.
     store.current[activeKey] = detach();
     inFlight.current = false;
     setMessages(store.current[key] ?? []);
     setActiveKey(key);
-    setLeftOpen(false);
   };
 
   const createConversation = () => {
@@ -368,7 +371,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
     <ConversationsPanel
       items={conversations.map((c) => ({
         ...c,
-        label: c.label || t.newConversation,
+        label: c.label || t.emptyConversation,
         group: t.today,
       }))}
       activeKey={activeKey}
@@ -377,7 +380,14 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
       onDelete={deleteConversation}
     />
   );
-  const right = <Workspace steps={latestSteps} files={fileNames} source={source} />;
+  const right = (
+    <Workspace
+      steps={latestReply?.steps ?? []}
+      language={latestReply?.language}
+      files={fileNames}
+      source={source}
+    />
+  );
 
   return (
     <div
@@ -392,23 +402,24 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
           {!wide && (
             <Button
               type="text"
-              icon={<ChatCircle aria-hidden />}
+              icon={<ChatCircle aria-hidden {...rtlIconProps('ChatCircle')} />}
               ref={leftTrigger}
               aria-label={t.openConversations}
               onClick={() => setLeftOpen(true)}
             />
           )}
           <h1 className="ai-title" id={titleId}>
-            AI Studio
+            {t.title}
           </h1>
           <Tag bordered={false} color={source.simulated ? 'warning' : 'processing'}>
-            {source.label}
+            {/* The mock server's name is the studio's own text. A real source names itself (AX-7). */}
+            {source.simulated ? t.mockSource : source.label}
           </Tag>
           {!wide && (
             <Button
               type="text"
               className="ai-head-end"
-              icon={<SidebarSimple aria-hidden />}
+              icon={<SidebarSimple aria-hidden {...rtlIconProps('SidebarSimple')} />}
               ref={rightTrigger}
               aria-label={t.openWorkspace}
               onClick={() => setRightOpen(true)}
@@ -456,7 +467,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
 
       {!wide && (
         <>
-          <Drawer
+          <SidePanel
             title={t.conversations}
             placement="left"
             open={leftOpen}
@@ -466,8 +477,8 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             rootStyle={vars}
           >
             {left}
-          </Drawer>
-          <Drawer
+          </SidePanel>
+          <SidePanel
             title={t.workspace}
             placement="right"
             open={rightOpen}
@@ -477,7 +488,7 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
             rootStyle={vars}
           >
             {right}
-          </Drawer>
+          </SidePanel>
         </>
       )}
     </div>

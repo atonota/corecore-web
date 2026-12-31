@@ -30,6 +30,12 @@ export interface paths {
      *     - `membership`: the user is enabled and is a `System User` of this tenant site.
      *
      *     Evidence collected in one request holds for that request only.
+     *
+     *     The `open-paid-plan` action is judged per plan, so ask `open_paid_plan` for it.
+     *     This endpoint does not know the plan. It never gives the plan's `pricing-decision` proof.
+     *     So for `open-paid-plan` this endpoint never answers `ready`.
+     *     If the `paid-plan-pricing` rule has a value, the answer is `denied` and `pricing` is among the reasons.
+     *     If that rule is empty, the answer is `configuration_required` with the reason `configuration-required`.
      *     The final step of an action collects it again (see `open_paid_plan`).
      *
      *     The result has one of three states:
@@ -60,19 +66,40 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Opens a paid identity product plan. The gate is closed until the price decision (G-166).
-     * @description This endpoint is the example final step of an action (G-161).
-     *     It judges the `open-paid-plan` action, collects the evidence again and calls `Policy.confirm` right before the write.
-     *     The write runs only when the final check says `ready` again.
-     *     A policy change between the two checks refuses the action with the reason `policy-changed`.
+     * Opens a paid identity product plan. Needs membership and a payment card (G-166, AJA-18).
+     * @description This endpoint is the final step of the `open-paid-plan` action (G-161).
+     *     It judges the plan, collects the evidence again and checks again right before the write.
      *
-     *     **The gate is closed today.** The `paid-plan-pricing` rule has no value. The price decision is open (G-166, K-61).
-     *     So every call returns 403 and `ActionRefused`, and the rule owner gets a task.
+     *     The plans come from the plan decision (AJA-18). They are kept in `atonota_login/policy/plans.json`.
+     *     That file is the only place with prices. Prices are kept in US dollars (`USD`).
+     *     This contract gives no amount. Read the monthly price of a plan from that file.
+     *
+     *     | Plan | Monthly price | Who opens it |
+     *     | --- | --- | --- |
+     *     | `starter` | In `plans.json` | The customer |
+     *     | `growth` | In `plans.json` | The customer |
+     *     | `enterprise` | No price. The screen text is "Contact us for pricing." (Turkish: "Fiyat için bize ulaşın"). | A person, not this endpoint |
+     *
+     *     The order of checks is:
+     *
+     *     1. The caller must be signed in. A guest gets 403 and `PermissionError`.
+     *     2. The `plan` field must be text of 1 to 140 characters. Otherwise the answer is 400 and `InvalidInput`.
+     *     3. An unknown plan is refused with the reason `unknown-plan`.
+     *     4. `enterprise` is refused with the reason `not-self-service`.
+     *     5. A plan without a price gives `configuration_required` and a task for the product owner (G-167).
+     *        An empty `paid-plan-pricing` rule gives the same result.
+     *     6. The server needs a membership proof and a payment card proof (Team Tier table).
+     *        A missing proof is refused with the reason `membership` or `payment-card`.
+     *     7. The final check runs the same checks again. A changed plan or policy file gives `policy-changed`.
+     *     8. A plan file that cannot be read or breaks a rule keeps the gate closed: 403 with the reason `plan-file-invalid`.
+     *
+     *     **No paid plan opens today.** The server has no payment card source yet, because there is no Team Tier code.
+     *     So the server never holds a `payment-card` proof, and every customer is refused with `payment-card`.
      *     A system manager or administrator cannot pass the gate. The caller cannot send evidence.
-     *     A refused call writes no plan record and no billing record.
-     *     The plan record and its price come with the price decision. This file holds no price, currency or amount.
      *
-     *     The request has no body fields. Extra fields are dropped.
+     *     A passed gate still writes nothing today. Billing uses the P2 commercial flow, and that flow is not connected here.
+     *     The answer is then 409 and `BillingNotConnected`.
+     *     A refused call writes no plan record and no billing record. The lira amount is not computed here (AJA-581).
      */
     post: operations['atonotaLoginOpenPaidPlan'];
     delete?: never;
@@ -186,7 +213,7 @@ export interface paths {
      *
      *     `login_url` contains these: `state`, `nonce`, `code_challenge`,
      *     `code_challenge_method=S256` and `redirect_uri`.
-     *     The `redirect_uri` value is `<site>/api/method/platform_core.api.auth.keycloak_callback`.
+     *     The `redirect_uri` value is `<site>/api/method/sign_in.complete`, the public name of `keycloak_callback` (AJA-5417).
      *     The server generates `state`, `nonce` and the PKCE verifier. The server keeps them for 600 seconds.
      *
      *     The response gives a browser value with the `Set-Cookie` header. In development the cookie name is `kimlik_login`.
@@ -214,6 +241,68 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.auth.grant_impersonation_consent': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Grants explicit target-user consent for one active scoped support session (CC-P231).
+     * @description Called by the signed-in tenant member who consents to let the operator of an active
+     *     `PLT Support Session` (carrying `user_impersonate` scope) act on their behalf.
+     *     The consenting user comes strictly from the session; any `user` field in the request is
+     *     refused with 403. Accounts holding `System Manager` or `Administrator`, `Guest` and already
+     *     impersonated sessions are refused with 403. The expiration time is capped at the end time
+     *     of the `PLT Support Session`.
+     */
+    post: operations['grantImpersonationConsent'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.auth.impersonate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Opens a consent-bound impersonation session from an active scoped support session (SA-28, SA-44, CC-P231).
+     * @description Replaces Frappe's `frappe.core.doctype.user.user.impersonate` on the tenant site.
+     *     Impersonation opens only when all of the following conditions hold on the server:
+     *
+     *     1. The caller is authenticated via a browser cookie session (no `Authorization` header) as
+     *        `support_session_user`, holds the dedicated `PLT Support Session` role and holds Frappe's
+     *        `user_impersonate` (`impersonate` on `User`) permission from the `platform_core` fixture.
+     *     2. The caller's session is bound to an active, unexpired `PLT Support Session` record whose
+     *        approved scope includes `user_impersonate`, and Press confirms `check_tenant_session`.
+     *     3. The target `user` is an enabled member of this company site who holds neither
+     *        `System Manager` nor `Administrator` (no Administrator session is ever opened here).
+     *     4. The target `user` has separately granted an active, unrevoked impersonation consent for
+     *        that `PLT Support Session` through `grant_impersonation_consent`.
+     *
+     *     Every document write made during the impersonation session appends an immutable `Activity Log`
+     *     audit entry naming the `PLT Support Session` identifier, the verified operator (`iss`, `sub`,
+     *     Keycloak session identifier), `impersonated_by` and the acting user. Revoking either the target
+     *     user's consent or the Press support consent terminates the impersonation session on the server
+     *     so the next request receives HTTP 401 or 403.
+     */
+    post: operations['impersonateUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.auth.keycloak_callback': {
     parameters: {
       query?: never;
@@ -224,6 +313,7 @@ export interface paths {
     /**
      * Receives the browser that returns from Keycloak and opens a Frappe session.
      * @description Keycloak sends the browser back to this endpoint. The user has signed in at Keycloak.
+     *     The browser returns to its public name `/api/method/sign_in.complete` (AJA-5417, white label).
      *     This endpoint is a browser flow. The response is an HTML page or a redirect.
      *     Sign-in error pages show a title and a short explanation. Rate-limit responses can also be JSON.
      *
@@ -362,6 +452,10 @@ export interface paths {
      *     **This endpoint closes a session.** The endpoint closes the Frappe session of the caller at once.
      *     After this the `sid` cookie is not valid. This cannot be undone.
      *
+     *     When the Frappe session closes, the server deletes its session activity key
+     *     (`kimlik_activity:sid:<sid>`). It clears the user's v1 and v2 bootstrap cache entries.
+     *     The server keeps the user activity key (`kimlik_activity:user:<user>`) for the user's other sessions.
+     *
      *     The endpoint returns the Keycloak logout address. The panel redirects the browser to this address.
      *     Only then does the Keycloak session close.
      *     The address carries `client_id` and `post_logout_redirect_uri`. The return address is the `platform_panel_url` setting.
@@ -372,6 +466,29 @@ export interface paths {
      *     The request has no body. A guest request gets 403. An expired session gets 401.
      */
     post: operations['logout'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.auth.revoke_impersonation_consent': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Withdraws the signed-in member's impersonation consent and terminates active impersonation sessions (CC-P231).
+     * @description Called by the signed-in tenant member to revoke impersonation consent for a specific
+     *     `PLT Support Session` (or all of their active impersonation consents on this site when
+     *     `support_session` is omitted). Bound impersonation sessions are deleted on the server
+     *     immediately so any subsequent request returns HTTP 401 or 403.
+     */
+    post: operations['revokeImpersonationConsent'];
     delete?: never;
     options?: never;
     head?: never;
@@ -410,6 +527,39 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.auth.start_link': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Starts the account link for one platform and redirects the browser to Keycloak.
+     * @description The source is the panel contract (`atonota-web`, `src/auth/README.md`, G-160) and the security review AJA-458. The work item is AJA-473.
+     *     The link on the account page goes to this endpoint. This endpoint is a browser flow.
+     *     The response is a redirect or an HTML page.
+     *
+     *     The method needs a signed-in session. A guest gets 403.
+     *     The person comes only from the session and its `PLT Identity Link` record. Without the record the endpoint returns 403.
+     *     The platform must be in the `list_login_providers` list. Any other value returns 400.
+     *     A `subject`, a `user` or any other parameter returns 400. The `redirect_to` rule is the same as on `start_login`.
+     *
+     *     The server keeps the subject of the session in the `state` record.
+     *     Keycloak gets `kc_action=idp_link:<provider>`. Keycloak links the platform by its own user id, never by e-mail.
+     *     The `keycloak_callback` endpoint accepts only an ID token of the same subject. Another subject gets 403 and no session.
+     *     After the link the browser goes back to `redirect_to`. The panel then reads the list again.
+     *     The limit is 20 requests per minute per signed-in user.
+     */
+    get: operations['startLink'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.auth.start_login': {
     parameters: {
       query?: never;
@@ -420,6 +570,7 @@ export interface paths {
     /**
      * Starts the sign-in flow and redirects the browser to Keycloak.
      * @description The “Sign in with {0}” button on the sign-in page goes to this endpoint. The user has not signed in yet.
+     *     The browser calls this endpoint by its public name `/api/method/sign_in.start` (AJA-5417, white label).
      *     This endpoint is a browser flow. The response is a redirect or an HTML page.
      *     Sign-in error pages show a title and a short explanation. Rate-limit responses can also be JSON.
      *
@@ -438,6 +589,137 @@ export interface paths {
      *     The endpoint does not change stored records. The endpoint does not open a session. The `keycloak_callback` endpoint opens the session.
      */
     get: operations['startLogin'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.auth.start_support_session': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Opens a customer-approved support session on this tenant site (G-18, O-65).
+     * @description A Press support agent gets a single-use ticket from Press. The ticket lives for 60 seconds.
+     *     This endpoint sends the ticket and this site's name to Press over the private network.
+     *     Press checks the customer consent again and returns a session key bound to this site.
+     *     The endpoint opens a session for the `support_session_user` site setting and persists an
+     *     append-only `PLT Support Session` audit record carrying the consent version, the operator's
+     *     verified `iss` and `sub`, the operator's Keycloak session identifier, the approved record
+     *     scope and the start time.
+     *     That user must exist, be enabled and hold neither `Administrator` nor `System Manager`.
+     *     An Administrator session needs its own consent and is not opened here.
+     *     The browser never receives the Press session key.
+     *
+     *     Every later request of that user is checked with Press again.
+     *     Expiry, revocation, a transferred site or an unreachable Press records the end time on
+     *     the `PLT Support Session` audit record and ends the session with 403.
+     *     The check runs as an auth hook after the credential hooks.
+     *     The support user may use only its cookie session.
+     *     A request with an `Authorization` header gets 403. So does `frappe.realtime.get_user_info`.
+     *     An open realtime socket would keep receiving events after the consent ends.
+     *     An administrator role given to the user later also ends the session.
+     *     A signed-in user cannot call this endpoint. At most 20 requests per minute are accepted.
+     *
+     *     **Link a customer write to the session (CW-P42).** A write request of a signed-in customer may carry
+     *     the `X-Support-Session` header. Its value is the `name` from the customer's support list on Press.
+     *     The server never trusts the value. It needs an open `PLT Support Session` of that request on this site.
+     *     Then Press checks the consent, the site, the owner team, the expiry and the revocation again.
+     *     If a check fails, the request gets 403 and no endpoint runs. A guest and the support user also get 403.
+     *     A request with an `Authorization` header, an agent token or a service token gets 403 too.
+     *     The link stays valid when the operator switches the session to a consented impersonation.
+     *     It ends when that impersonation closes, expires or loses its consent.
+     *     It also ends when the operator signs out or the operator session is closed for another reason.
+     *     After the check, each inserted, changed, renamed or deleted document gets one append-only `Activity Log`
+     *     row. The row holds the event `support_linked_write`, the action, the `PLT Support Session` name,
+     *     the request name and the operator's `iss` and `sub`. The row is saved in the transaction of the change.
+     *     The header gives no permission. A GET, HEAD or OPTIONS request ignores it.
+     */
+    post: operations['startSupportSession'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.auth.unlink_account': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Removes one platform link of the signed-in user.
+     * @description The source is the panel contract (`atonota-web`, `src/auth/README.md`, G-160) and the security review AJA-458. The work item is AJA-473.
+     *     The body is `{"provider": "<alias>"}`. The method needs a signed-in session and the CSRF token. A guest gets 403.
+     *     The person comes only from the session and its `PLT Identity Link` record. Without the record the method makes no call and returns 403 and `IdentityLinkMissing`.
+     *     A `subject`, a `user` or any other value returns 400 and `InvalidInput`. A badly formed alias returns 400 too.
+     *     The site calls identity-sync (`POST /v1/linked-accounts/unlink`) with its own service token.
+     *
+     *     identity-sync never removes the last way to sign in. The method then returns 409 and `LastSignInMethod`. The link stays.
+     *     A platform outside the list of this site returns 400 and `InvalidInput`. A person of another tenant gets 403 and `LoginReadForbidden`.
+     *     The reply is the new list. It has the `list_linked_accounts` shape and is built from an allow list.
+     *     The reply carries `Cache-Control: private, no-store`. The limit is 10 requests per minute per signed-in user.
+     */
+    post: operations['unlinkAccount'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.data_protection.country_rule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reads the data protection rule of one country (CC-P338).
+     * @description The sign-up screen calls it before the account exists, so guests may call it. A signed-in panel account may call it too.
+     *     The answer has the `country_rule` shape of `contracts/data_protection.schema.json`.
+     *     It carries the law, the retention period, the consent age, the portability rule and the data location rule.
+     *     A law that asks for in-country storage adds a warning. Russia (152-FZ) gives the `DATA_LOCATION_IN_COUNTRY` warning.
+     *     The values are product defaults. The `review` field shows whether a lawyer approved them. The endpoint makes no legal decision.
+     *     The endpoint names no person and writes nothing. The limit is 60 requests per minute per IP.
+     */
+    get: operations['getDataProtectionCountryRule'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.data_protection.subprocessors': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reads the published sub-processor list (CC-P338).
+     * @description Public legal text pages call it, so guests may call it. A signed-in panel account may call it too.
+     *     Without `list_version` the answer is the current list. With `list_version` the answer is that older version.
+     *     A change to the list opens a new version. A published version is never changed or deleted.
+     *     The first version holds Hetzner and Amazon AWS by the decision of the project owner.
+     *     The endpoint writes nothing. The limit is 60 requests per minute per IP.
+     */
+    get: operations['getSubprocessorList'];
     put?: never;
     post?: never;
     delete?: never;
@@ -477,7 +759,7 @@ export interface paths {
      *        It deletes the identity link, so the raw `sub` value is gone.
      *        It sets the record state to “Anonymized”.
      *
-     *     The deletion record is the “Platform Identity Deletion” DocType. It does not keep the raw identity.
+     *     The deletion record is the “PLT Identity Deletion” DocType. It does not keep the raw identity.
      *     It keeps the HMAC-SHA256 digest of the `(issuer, subject)` pair. The key is the `kimlik_deletion_hmac_key` site setting.
      *     `provision`, `set_enabled` and `change_email` check this record before changing data and take the same row locks.
      *     A deleted identity gets 410 `IdentityDeleted` there. It cannot be provisioned, enabled or renamed again.
@@ -493,6 +775,8 @@ export interface paths {
      *     If step 2 fails, its changes roll back. The record stays “Disabled”. A retry finishes the work.
      *     Two calls at the same time finish once. The second call returns the same body.
      *     If the request comes again after the work is done, it returns the same body.
+     *     CC-P323-A: if the person, or a record of the person, is under an active `PLT Legal Hold`, nothing changes.
+     *     The response then carries `anonymized: false`, `status: On Legal Hold`, `reason: legal_hold` and the hold name.
      *     A successful response includes `anonymized: true` and `found: true`.
      *     If neither the `(issuer, subject)` link nor a deletion record exists, it returns HTTP 200.
      *     The response then carries only `anonymized: true` and `found: false`.
@@ -558,7 +842,15 @@ export interface paths {
      *     A user of the tenant is a Website User with an identity link to the site's issuer.
      *     Any other user gets 403: a user of another tenant, a desk user, the Administrator or a missing user.
      *     The answer does not tell whether the person exists.
-     *     The endpoint changes no record. An unknown query field gets 400.
+     *     The endpoint changes no record.
+     *     The role check comes first: a caller without one of the two roles gets 403, even with an unknown field.
+     *     A manager who sends an unknown query field gets 400.
+     *
+     *     `role_profiles` gives only the rows of the user's `role_profiles` table.
+     *     `roles` gives the assigned roles: only the rows of the user's `roles` table.
+     *     Another child table of User with the same row type is not read.
+     *     Frappe drops a disabled role from every user when the role is disabled and on each user save.
+     *     A disabled role is still listed if its row was written past Frappe, because Frappe still counts that row.
      */
     get: operations['getUserRoleProfiles'];
     put?: never;
@@ -675,6 +967,75 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.identity.reserve_company_address': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reserves a company address for one application (CC-69).
+     * @description A company address is the subdomain of a future company site, for example `acme-yazilim`.
+     *     The server first normalizes the address. It trims spaces and lowers the letters.
+     *     Turkish letters become ASCII letters. For example "ı" and "İ" become "i".
+     *     Accents are dropped, so "é" becomes "e".
+     *     Spaces, underscores, Unicode dashes and repeated hyphens become one hyphen.
+     *     Any other non-ASCII character is refused, never deleted. For example "Ωmega" gets 400.
+     *     The result has 3 to 63 lowercase letters, digits and hyphens. A dot is refused.
+     *     Platform names such as `www`, `api` and `panel` are refused.
+     *
+     *     The reservation is one insert in the request's transaction. The address is the record name,
+     *     so the database refuses a second record for it. Two calls at the same moment get one address.
+     *     The same application asking again gets the same reply with `replayed: true`. Nothing new is written.
+     *     Another application gets 409. The first reservation does not change.
+     *     No site is created. The site provider opens the site later.
+     *
+     *     Only the “System Manager” calls this endpoint. An unknown body field gets 400.
+     */
+    post: operations['reserveCompanyAddress'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.identity.set_company_status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Suspends, reopens or closes the company of this site (CC-75).
+     * @description The sync service calls this endpoint on the company's own site. The service token must carry `azp=identity-sync`.
+     *
+     *     A company site is `active`, `suspended` or `closed`. A site without a stored status is `active`.
+     *     Suspension is a pause. Closing is a permanent decision.
+     *
+     *     - `active` reopens a suspended company. Then its members can request access again.
+     *     - `suspended` pauses the company. Members of a suspended company cannot use the site.
+     *     - `closed` closes the company permanently.
+     *     - A closed company stays closed. Any other status returns 409 `CompanyClosed`, and nothing changes.
+     *
+     *     **This endpoint can close member sessions.** On a suspended or closed site the next member request
+     *     ends the session with 401 `SessionExpired`.
+     *
+     *     The status is kept only on this site. Another company's site does not change.
+     *     For the same request the endpoint returns the same body.
+     */
+    post: operations['setCompanyStatus'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.identity.set_enabled': {
     parameters: {
       query?: never;
@@ -725,8 +1086,53 @@ export interface paths {
      *     The guard of the access module still runs on the save. A role that is not plain gets 403 there.
      *     Every change writes a Permission Log row.
      *     An unknown body field gets 400.
+     *
+     *     CC-33: the tenant keeps at least one active “Tenant Admin”. An active admin is an enabled user with the role.
+     *     A change that would take the role from the last active admin gets 409. The user keeps the roles and profiles.
+     *
+     *     CC-203: a “Tenant Admin” gives only rights the admin holds. A right is a DocPerm right of a role,
+     *     or its Custom DocPerm right for a DocType that has such rows. It counts per DocType, level and right.
+     *     A profile with a right the admin lacks gets 403. The user keeps the roles and profiles.
+     *     An owner-only right of the admin covers only the same owner-only right. A System Manager is not limited.
      */
     post: operations['setUserRoleProfiles'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.identity.switch_company': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Switches the signed-in member to the company of this site and returns its menu.
+     * @description The work item is CC-72. Each company has its own Frappe site (CC-10).
+     *     The member opens the site of the target company. The panel then calls this method there.
+     *     The body is `{"organization": "<Keycloak organisation id>"}`.
+     *     The method needs a signed-in session and the CSRF token. A request without a session gets 403.
+     *
+     *     The server works in this order:
+     *
+     *     1. The value must name the company of this site. Another company gets 403 and `PermissionError`.
+     *     2. The server reads the membership of the session user again from the database.
+     *     3. The server clears the context of the previous company. These are the cached roles and
+     *        permissions, the cached shell menu and the membership field of the session.
+     *     4. Only an active membership loads the menu of the company. A suspended or ended membership
+     *        gets 403 and `PermissionError`. No data of the company is loaded.
+     *
+     *     Every request also checks the membership (CC-10). A session without an active membership
+     *     then gets 401 `SessionExpired` before the method runs.
+     *     The `bootstrap` value has the shape of `platform_core.api.shell.get_bootstrap`.
+     *     The limit is 20 requests per minute per signed-in user.
+     */
+    post: operations['switchCompany'];
     delete?: never;
     options?: never;
     head?: never;
@@ -749,6 +1155,10 @@ export interface paths {
      *
      *     **This endpoint closes sessions.** All matching Frappe sessions close at once. This cannot be undone.
      *
+     *     For each Frappe session it closes, the server deletes its session activity key
+     *     (`kimlik_activity:sid:<sid>`). It clears the user's v1 and v2 bootstrap cache entries.
+     *     The server keeps the user activity key (`kimlik_activity:user:<user>`) for the user's other sessions.
+     *
      *     The token is verified like this: signature, `iss`, `aud`, `iat`, `exp`, `jti`, the logout event key,
      *     presence of `sid` or `sub` and absence of `nonce`. The clock skew allowance is 30 seconds.
      *     The value of the logout event in `events` must be a JSON object. If `sid` is present, it must be text.
@@ -761,6 +1171,9 @@ export interface paths {
      *     2. If there is no match and `sub` is present, the sessions of the user in the `(iss, sub)` link close.
      *        This fallback path closes only sessions opened before the `iat` value of the token.
      *        Sessions opened after the notice stay open.
+     *        There is no fallback when this site already signed out the session of that `sid` through
+     *        `platform_core.api.auth.logout`. The token then closes nothing, and the member's other
+     *        devices stay signed in (CC-07).
      *
      *     The `aud` value is this site's client or a phone client in the `kimlik_mobil_azp` setting.
      *     A phone token closes only the phone session. It must carry `sid`.
@@ -778,6 +1191,404 @@ export interface paths {
      *     At most 300 requests per minute are accepted from the same IP address. Extra requests get 429.
      */
     post: operations['keycloakBackchannelLogout'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.privacy.confirm_parental_consent': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Verifies the guardian confirmation link and records parental consent.
+     * @description The source is work item CC-P325. The guardian opens the link mailed to the guardian e-mail address. Verifies the single-use token, writes a separate append-only `PLT Parental Consent` record (`contracts/parental_consent.schema.json`), marks the user's status as `approved` and opens features that process personal data.
+     */
+    get: operations['confirmParentalConsentGet'];
+    put?: never;
+    /**
+     * Verifies the guardian confirmation token via POST and records parental consent.
+     * @description The source is work item CC-P325. Accepts the same single-use guardian token in a JSON body, writes a separate append-only `PLT Parental Consent` record and opens features that process personal data.
+     */
+    post: operations['confirmParentalConsentPost'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.privacy.erase_record': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Answers an erasure request for one record by the order legal hold, statutory retention, erasure.
+     * @description The work item is CC-P323. The caller needs the delete permission on the record. Others get 403 and nothing changes.
+     *     The method needs a signed-in session and the CSRF token.
+     *
+     *     1. Legal hold: an active hold on the record or its DocType keeps it. Nothing changes.
+     *     2. Statutory retention: a rule of the `legal_retention_rules` hook keeps the record (CC-P323-B).
+     *        Its personal fields are masked. The other fields, such as amounts and dates, stay.
+     *        A field is personal by the classes of `platform_core.privacy.masking`.
+     *     3. Erasure: the record is deleted with the normal Frappe delete.
+     *
+     *     The retention periods come from the country rule of the data protection law. This endpoint writes none.
+     *     The limit is 60 requests per hour per signed-in user.
+     */
+    post: operations['eraseRecord'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.privacy.get_parental_consent_status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reads the signed-in user's stored age class and parental consent status.
+     * @description The source is work item CC-P325. Returns the stored age class (`minor`, `adult` or `null` when unset), parental consent status and whether features that process personal data are open for the session user. Takes no parameters.
+     */
+    get: operations['getParentalConsentStatus'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.privacy.place_legal_hold': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Places a legal hold on one person, one document type or one record.
+     * @description The work item is CC-P323. Only the `PLT Legal Hold Manager` role can call it. Others get 403 before any input check.
+     *     The method needs a signed-in session and the CSRF token.
+     *     The server sets the status to Active, the start time and the manager from the session.
+     *     The hold and every later change go to the audit history (`Activity Log`) and the record's version history.
+     *     While the hold is active, account deletion, record erasure and every delete call keep the held data.
+     *     The limit is 60 requests per hour per signed-in user.
+     */
+    post: operations['placeLegalHold'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.privacy.release_legal_hold': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Releases an active legal hold.
+     * @description The work item is CC-P323. Only the `PLT Legal Hold Manager` role can call it (CC-P323-C). Others get 403 and the hold stays active.
+     *     The method needs a signed-in session and the CSRF token.
+     *     The server sets the status to Released, the release time and the manager from the session.
+     *     A released hold is final. The record is never deleted. The release goes to the audit history.
+     *     The limit is 60 requests per hour per signed-in user.
+     */
+    post: operations['releaseLegalHold'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.privacy.request_personal_data': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Asks for a copy of the signed-in user's personal data (KVKK).
+     * @description The source is requirement G-97 and the work item AJA-2493. The panel's data transfer page calls it.
+     *     Frappe gives the `All` role only read access to `Personal Data Download Request`, so the panel cannot use `/api/resource`.
+     *     The method needs a signed-in session and the CSRF token. A guest gets 403.
+     *     The person comes only from the session. The body is empty. A `user` or any other value returns 400 and `InvalidInput`.
+     *     The method creates one `Personal Data Download Request` record for the session user.
+     *     Frappe then builds the file and mails a signed download link to the user's own address.
+     *     The user reads only their own request. The reply carries only the record name.
+     *     The reply carries `Cache-Control: private, no-store`. The limit is 10 requests per hour per signed-in user.
+     */
+    post: operations['requestPersonalData'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.privacy.submit_age_consent': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Evaluates the signed-in user's age against the country's digital consent age and requests guardian approval if needed.
+     * @description The source is work item CC-P325. Evaluates the submitted `age` against the digital consent age configured for `country` (falling back to the user or tenant country, and then the platform default when the country has no rule).
+     *     Date of birth (`birth_date`, `date_of_birth`, `dob`) and `user` parameters are refused with 400 (`InvalidInput`). Neither date of birth nor numeric age is stored; only `age_class` (`minor` or `adult`) is stored.
+     *     When `age_class` is `minor` and no verified `PLT Parental Consent` record exists, the account enters `pending_parental_consent` and features that process personal data remain closed. If `guardian_email` is supplied, a single-use confirmation link is sent to that guardian address.
+     */
+    post: operations['submitAgeConsent'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.profile.get_my_notification_settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reads the signed-in user's own notification settings.
+     * @description The source is requirement G-99 and the task CC-P245.
+     *     The method needs a signed-in session. A guest gets 403.
+     *     The person comes only from the session. A `user` value that names another person returns 403.
+     *     The switches are Frappe's `Notification Settings` of the user. An unset switch counts as on.
+     *     A new user has no record yet. Frappe creates it with its defaults on the first read.
+     *     The reply carries `Cache-Control: private, no-store`. The limit is 120 requests per minute per user.
+     */
+    get: operations['getMyNotificationSettings'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.profile.get_my_profile': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reads the signed-in user's own profile.
+     * @description The source is requirement G-99 and the task CC-P245.
+     *     The method needs a signed-in session. A guest gets 403.
+     *     The person comes only from the session. A `user` value that names another person returns 403.
+     *     The reply carries the name, the profile image, the language and the time zone.
+     *     The e-mail is read only. Keycloak owns it.
+     *     `account_url` is Keycloak's account page. Passwords and sessions change only there.
+     *     The reply carries `Cache-Control: private, no-store`. The limit is 120 requests per minute per user.
+     */
+    get: operations['getMyProfile'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.profile.update_my_notification_settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Changes the signed-in user's own notification settings.
+     * @description The source is requirement G-99 and the task CC-P245.
+     *     The method needs a signed-in session and the CSRF token. A guest gets 403.
+     *     The person comes only from the session. A `user` value that names another person returns 403.
+     *     Send at least one switch. Each value is `true` or `false`. A missing switch keeps its value.
+     *     Nothing is saved when one value is refused.
+     *     The reply has the `get_my_notification_settings` shape.
+     *     The limit is 30 requests per minute per user.
+     */
+    post: operations['updateMyNotificationSettings'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.profile.update_my_profile': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Changes the signed-in user's own name, profile image, language and time zone.
+     * @description The source is requirement G-99 and the task CC-P245.
+     *     The method needs a signed-in session and the CSRF token. A guest gets 403.
+     *     The person comes only from the session. A `user` value that names another person returns 403.
+     *     The checks run in this order: session, person, fields. So another person's profile is 403, never 400.
+     *     Only five fields change: `first_name`, `last_name`, `user_image`, `language` and `time_zone`.
+     *     Send at least one of them. A missing field keeps its value.
+     *     An `email` field returns 400 and `EmailChangeNotAllowed`. The e-mail changes only in Keycloak.
+     *     Nothing is saved when one field is refused.
+     *     `language` must be an open language of `contracts/locales.json`, for example `tr` or `en-GB`.
+     *     `time_zone` must be an IANA time zone name, for example `Europe/Istanbul`.
+     *     `user_image` is a file address of this site that starts with `/files/` or `/private/files/`. An empty value removes it.
+     *     The reply has the `get_my_profile` shape.
+     *     The limit is 30 requests per minute per user.
+     */
+    post: operations['updateMyProfile'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.identity.consent_preferences.get_preferences': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reads the measurement purposes of one visitor or one user (CC-P216).
+     * @description A signed-in user gets the own record. A visitor without a session sends the `consent_id`.
+     *     Without a record the answer has `has_record: false` and every purpose is closed.
+     *     Then the answer gives a new random `consent_id`, but it stores nothing.
+     *     The endpoint only reads. It writes no record and no audit entry.
+     *
+     *     At most 120 requests per minute are accepted from the same IP address. Extra requests get 429.
+     */
+    get: operations['getConsentPreferences'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.identity.consent_preferences.measure': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Passes one measurement event to the vendor of its purpose, only with consent (CC-P216).
+     * @description The browser sends measurement events here, never straight to a vendor.
+     *     The server reads the consent record of the person first.
+     *
+     *     - The purpose is closed, or there is no record: the server sends nothing.
+     *       The answer is `forwarded: false` and `reason: no_consent`.
+     *     - The purpose is open, but the site has no vendor address for it: the server sends nothing.
+     *       The answer is `reason: no_vendor`.
+     *     - The purpose is open and a vendor address exists: the server posts the event once.
+     *       The address comes from the `measurement_vendor_urls` site setting. The setting maps a purpose to an HTTPS address.
+     *       The request goes through `platform_core.net.safe_fetch`. A failed request gives `reason: vendor_error`.
+     *
+     *     The event holds a `name` and at most 20 plain `properties`. The server adds no user, IP address or consent id.
+     *     An event in another shape gets 417 and `ValidationError`.
+     *
+     *     At most 300 requests per minute are accepted from the same IP address. Extra requests get 429.
+     */
+    post: operations['sendMeasurementEvent'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.identity.consent_preferences.save_preferences': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Saves the four measurement purposes of one visitor or one user (CC-P216).
+     * @description The consent screen calls this endpoint when the person saves a choice.
+     *     The record shape is `contracts/consent_preference.schema.json`.
+     *
+     *     - The body names each purpose with true or false. A purpose that is not named is closed.
+     *       An unknown purpose or a value that is not true or false gets 417 and `ValidationError`. Nothing is stored.
+     *     - A signed-in user has one record. The server finds it by the session user. A sent `consent_id` is not used then.
+     *     - A visitor without a session sends the `consent_id` of an earlier answer.
+     *       Without a `consent_id`, or with an unknown one, the server makes a new random id and a new record.
+     *       A visitor can never reach the record of a signed-in user.
+     *     - Every saved change writes one `Activity Log` entry through the audit history (CC-204).
+     *       The entry holds the record name and the four values. It holds no IP address and no browser name.
+     *       Saving the same values again writes no entry.
+     *
+     *     At most 60 requests per minute are accepted from the same IP address. Extra requests get 429.
+     */
+    post: operations['saveConsentPreferences'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.identity.consent_preferences.withdraw_consent': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Closes every measurement purpose in one step (CC-P216).
+     * @description The endpoint finds the record like `save_preferences`. It closes all four purposes and sets `withdrawn_at`.
+     *     It writes one `Activity Log` entry through the audit history (CC-204), also when every purpose was already closed.
+     *     Without a record it writes a new closed record, so the withdrawal is kept too.
+     *     From this moment the server sends no event of this person to a measurement vendor.
+     *
+     *     At most 60 requests per minute are accepted from the same IP address. Extra requests get 429.
+     */
+    post: operations['withdrawConsent'];
     delete?: never;
     options?: never;
     head?: never;
@@ -840,6 +1651,37 @@ export interface paths {
      *     The endpoint does not write Keycloak. The `atonota-login apply` command reads the records later.
      */
     post: operations['revokeEnterpriseIdpException'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.identity.enterprise_sync.active_memberships': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists the active organisation memberships for the membership comparison (CC-P183).
+     * @description idpass (whose underlying service is Keycloak) is the single source of truth for organisation membership (CC-P346, AJA-392).
+     *     Frappe's `PLT Organization Membership` record is derived from idpass solely by `identity-sync`, and manual changes are refused.
+     *     The `atonota-login compare-memberships` command compares this list against idpass and produces an approval-gated remediation proposal.
+     *
+     *     The endpoint gives every active membership of the site. Each member names the Keycloak organisation id,
+     *     the Keycloak user id (`subject`) and the membership record name. The `subject` is null when the member
+     *     has no identity link of the platform realm yet. The answer holds no e-mail.
+     *     `organizations` names every organisation of the site, also one whose memberships all ended.
+     *
+     *     Only the `System Manager` role may call the endpoint. Any other caller gets 403 and `PermissionError`.
+     *     A guest gets 403 too. The endpoint only reads. It writes no record and does not reach Keycloak.
+     *     The hand-started command `bench --site <site> export-organization-memberships --path <file>` writes the same list to a file.
+     */
+    get: operations['listActiveOrganizationMemberships'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1492,6 +2334,68 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.identity.terms_acceptance.accept_terms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Writes the terms acceptance of the signed-in user (CC-P215).
+     * @description The client names the version it showed and the language of the shown text.
+     *     The server takes the Keycloak subject (`sub`) only from the session. It must match an identity link of the user.
+     *     A `user` parameter is ignored.
+     *
+     *     The server writes one `PLT Terms Acceptance` record. The record is append-only.
+     *     The same user may accept the same version again. Then the server returns the first record and writes nothing.
+     *     The server locks the published version row while it checks, so two parallel calls write one record.
+     *     After the call the panel gate lets the user through, if the accepted version is the current one.
+     *
+     *     The panel gate does not hold this endpoint. The body is form data or JSON.
+     */
+    post: operations['acceptTerms'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.identity.terms_acceptance.current_terms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Returns the current terms of use version for the signed-in user (CC-P215).
+     * @description The current version is the newest published `PLT Terms Version` of the `terms-of-use` text.
+     *     The answer says whether the signed-in user accepted this version.
+     *     The user comes only from the session. A `user` parameter is ignored.
+     *
+     *     The panel gate does not hold this endpoint. The panel reads it when another call returns 403 and `TermsNotAccepted`.
+     *     The gate works as follows:
+     *
+     *     - It holds a user who has a Keycloak identity link with the site issuer.
+     *     - It holds the user only while a version is published and the user has not accepted it.
+     *     - It answers panel pages (`/panel` and below) and every `/api/` call with 403 and `TermsNotAccepted`.
+     *     - It does not hold these calls: `current_terms`, `accept_terms`, `logout`, `platform_core.api.auth.logout` and `platform_core.api.auth.get_csrf_token`.
+     *     - `Administrator` and service accounts have no identity link, so the gate does not hold them.
+     *
+     *     A guest gets 403 and `PermissionError`. The endpoint only reads. The reply carries `Cache-Control: private, no-store`.
+     */
+    get: operations['getCurrentTerms'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1513,7 +2417,7 @@ export interface components {
        */
       found: true;
       /**
-       * @description The state of the “Platform Identity Deletion” record. The response comes only after step 2.
+       * @description The state of the “PLT Identity Deletion” record. The response comes only after step 2.
        * @constant
        */
       status: 'Anonymized';
@@ -1526,7 +2430,8 @@ export interface components {
     };
     AnonymizeUserResult:
       | components['schemas']['AnonymizedIdentity']
-      | components['schemas']['UnknownAnonymizeIdentity'];
+      | components['schemas']['UnknownAnonymizeIdentity']
+      | components['schemas']['LegalHoldIdentity'];
     AtonotaDecision: {
       /** @description The judged action. */
       action: string;
@@ -1551,8 +2456,16 @@ export interface components {
       action: string;
       /** @description Role name of the rule owner */
       owner: string;
-      /** @description Id of the rule that has no value yet. */
+      /** @description Id of the rule that has no value yet. A plan without a price gives `plan-price-<plan id>`. */
       rule: string;
+    };
+    /** @description Other fields are dropped. They cannot name another user or bring evidence. */
+    AtonotaPaidPlanRequest: {
+      /**
+       * @description Id of the plan in `plans.json`: `starter`, `growth` or `enterprise`.
+       *     `enterprise` is always refused here. Another id is refused with `unknown-plan`.
+       */
+      plan: string;
     };
     /** @description Fields the endpoint reads. Other fields are allowed and dropped. They are never stored. */
     AtonotaVerificationNotice: {
@@ -1581,6 +2494,21 @@ export interface components {
       /** @description The new name of the user. If nothing changed, the old name is returned. */
       user: components['schemas']['Email'];
     };
+    /** @description The shape is `contracts/consent_preference.schema.json`. */
+    ConsentPreference: {
+      consent_id: string;
+      has_record: boolean;
+      purposes: {
+        advertising_measurement: boolean;
+        performance: boolean;
+        personalization: boolean;
+        product_analytics: boolean;
+      };
+      /** Format: date-time */
+      updated_at: string | null;
+      /** Format: date-time */
+      withdrawn_at: string | null;
+    };
     CsrfToken: {
       /**
        * @description The CSRF token of the session. The frontend sends it in the `X-Frappe-CSRF-Token` header
@@ -1594,6 +2522,33 @@ export interface components {
      * @example tenant1.kullanici1@example.test
      */
     Email: string;
+    /** @description The answer to an erasure request for one record (CC-P323). */
+    ErasureResult: {
+      /**
+       * @description hold: a legal hold keeps the record and nothing changes.
+       *     retain_masked: a statutory retention rule keeps the record, its personal fields are masked.
+       *     erase: the record is deleted.
+       * @enum {string}
+       */
+      decision: 'hold' | 'retain_masked' | 'erase';
+      /** @description DocType of the record. */
+      doctype: string;
+      /** @description True only when the record was deleted. */
+      erased: boolean;
+      /** @description Name of the hold. Only when the decision is hold. */
+      legal_hold?: string;
+      /** @description Field names whose value was masked. Text becomes `[REDACTED]`, other values become empty. */
+      masked: string[];
+      /** @description Name of the record. */
+      name: string;
+      /**
+       * @description The rule that decided.
+       * @enum {string}
+       */
+      reason: 'legal_hold' | 'statutory_retention' | 'erasure';
+      /** @description Legal basis given by the retention rule. Only when the decision is retain_masked. */
+      retention_basis?: string;
+    };
     /**
      * @description The usual Frappe error body. The client recognizes the error from the `exc_type` field.
      *     The custom values in this file are these: `InvalidRedirect`, `KeycloakLoginNotConfigured`,
@@ -1604,6 +2559,13 @@ export interface components {
      *     The general Frappe values can be `PermissionError`, `AuthenticationError`, `CSRFTokenError`,
      *     `DataError`, `RateLimitExceededError` and `ValidationError`.
      *     The `start_login` and `keycloak_callback` endpoints do not return this body. These two endpoints return an HTML page.
+     *
+     *     A request without a signed-in user gets a shorter body (AJA-5431). The HTTP status stays the same.
+     *     The body keeps `exc_type` only when the value is a public type of the platform.
+     *     A type that names a vendor product is left out. Then the client reads the HTTP status.
+     *     `exception`, `exc`, `message` and the keys that start with `_` are removed.
+     *     The `error` field carries a short generic text for the status.
+     *     Signed-in users get the full body.
      */
     FrappeError: {
       /**
@@ -1611,8 +2573,10 @@ export interface components {
        *     The message can be shown to the user.
        */
       _server_messages?: string;
+      /** @description Generic text for the HTTP status. Only a request without a signed-in user gets this field. */
+      error?: string;
       /** @description Name of the error class. */
-      exc_type: string;
+      exc_type?: string;
       /** @description Full path of the error class and a short message. It does not carry tokens or secrets. */
       exception?: string;
     };
@@ -1629,6 +2593,75 @@ export interface components {
      * @example http://identity.localhost:8660/realms/platform
      */
     Issuer: string;
+    /** @description One `PLT Legal Hold` record. */
+    LegalHold: {
+      /** @description Record name of the hold. */
+      name: string;
+      /** @description Why the data is held. */
+      reason: string;
+      /** @description The held DocType. Set for the Document Type and Record scopes. */
+      reference_doctype?: string | null;
+      /** @description The held record. Set only for the Record scope. */
+      reference_name?: string | null;
+      /** @description Why the hold was released. */
+      release_reason?: string | null;
+      /** @description When the hold was released. */
+      released_at?: string | null;
+      /** @description The legal hold manager who released the hold. */
+      released_by?: string | null;
+      /**
+       * @description Person: every record of one user. Document Type: every record of one DocType. Record: one record.
+       * @enum {string}
+       */
+      scope: 'Person' | 'Document Type' | 'Record';
+      /** @description When the hold started. The server sets it. */
+      started_at: string;
+      /** @description The legal hold manager who placed the hold. */
+      started_by: string;
+      /**
+       * @description Active holds freeze the data. A released hold stays as a record.
+       * @enum {string}
+       */
+      status: 'Active' | 'Released';
+      /** @description The person under hold. Set only for the Person scope. */
+      user?: string | null;
+    };
+    /**
+     * @description CC-P323-A. The person, or a record of the person, is under an active legal hold. The request is accepted.
+     *     Nothing changes: the user stays enabled, no deletion record is written and no data is anonymized.
+     *     A repeated request after the hold is released runs the deletion.
+     */
+    LegalHoldIdentity: {
+      /**
+       * @description No data was anonymized.
+       * @constant
+       */
+      anonymized: false;
+      /**
+       * @description The erasure decision. A legal hold comes first.
+       * @constant
+       */
+      decision: 'hold';
+      /**
+       * @description The identity is known.
+       * @constant
+       */
+      found: true;
+      /** @description Name of the `PLT Legal Hold` record that keeps the data. */
+      legal_hold: string;
+      /**
+       * @description Why nothing was deleted.
+       * @constant
+       */
+      reason: 'legal_hold';
+      /**
+       * @description The account is kept because of a legal hold.
+       * @constant
+       */
+      status: 'On Legal Hold';
+      /** @description The Frappe user under hold. */
+      user: string;
+    };
     LinkedAccounts: {
       local_sign_in_methods: number;
       providers: {
@@ -1655,7 +2688,7 @@ export interface components {
        * Format: uri
        * @description Keycloak authorization address. The browser goes to this address.
        *     The address carries `state`, `nonce`, `code_challenge`, `code_challenge_method=S256` and `redirect_uri`.
-       *     The `redirect_uri` value is the `keycloak_callback` endpoint of this site.
+       *     The `redirect_uri` value is the `keycloak_callback` endpoint of this site, by its public name `/api/method/sign_in.complete` (AJA-5417).
        */
       login_url: string;
     };
@@ -1682,6 +2715,18 @@ export interface components {
        */
       logout_url: string;
     };
+    /**
+     * @description Warnings about the person's name (CC-P256). The list is empty when there is nothing to say.
+     *     `similar_name` means that another active member of this site has a name that looks the same.
+     *     Only enabled “Website User” accounts are compared. Staff and disabled accounts are not.
+     *     The two names have the same UTS #39 skeleton. For example the Cyrillic "Ерос" and the Latin "Epoc".
+     *     The name is still saved. The warning does not name the other user.
+     */
+    NameWarnings: {
+      /** @enum {string} */
+      code: 'similar_name';
+      message: string;
+    }[];
     ProvisionRequest: {
       email: components['schemas']['Email'];
       /** @description Did Keycloak verify the e-mail? It is required. If it is false, no first link is made. */
@@ -1714,6 +2759,25 @@ export interface components {
        * @constant
        */
       user_type: 'Website User';
+      warnings: components['schemas']['NameWarnings'];
+    };
+    SetCompanyStatusRequest: {
+      /**
+       * @description The wanted status. Only a suspended company can become active again.
+       * @enum {string}
+       */
+      status: 'active' | 'suspended' | 'closed';
+    };
+    SetCompanyStatusResult: {
+      /** @description True only when the company is active. */
+      members_can_request_access: boolean;
+      /** @description The name of this company's site. */
+      site: string;
+      /**
+       * @description The latest status of the company.
+       * @enum {string}
+       */
+      status: 'active' | 'suspended' | 'closed';
     };
     SetEnabledRequest: {
       /** @description If it is true, the user is enabled. If it is false, the user is disabled. */
@@ -1746,6 +2810,42 @@ export interface components {
      * @example 11111111-1111-4111-8111-111111111111
      */
     Subject: string;
+    /** @description The fields of `contracts/terms_acceptance.schema.json`, and the fields of `TermsStatus` after the acceptance. */
+    TermsAcceptanceResult: {
+      /** @description Unique id of the acceptance record. */
+      acceptance_id: string;
+      /** @description True when the user accepted the current version. */
+      accepted: boolean;
+      /**
+       * Format: date-time
+       * @description Moment of the first acceptance in UTC.
+       */
+      accepted_at: string;
+      /** @description True when the panel gate still holds the user. */
+      required: boolean;
+      /** @description Language of the text the user saw. */
+      shown_locale: string;
+      /** @description Id of the accepted text. */
+      terms_id: string;
+      /** @description Accepted version. */
+      terms_version: string;
+      /** @description Keycloak subject (sub) of the session. */
+      user: string;
+    };
+    /** @description The current terms of use version and the state of the signed-in user (CC-P215). */
+    TermsStatus: {
+      /** @description True when the user accepted the current version. */
+      accepted: boolean;
+      /** @description True when the panel gate holds the user until the user accepts. */
+      required: boolean;
+      /**
+       * @description Id of the binding text that the panel gate checks.
+       * @constant
+       */
+      terms_id: 'terms-of-use';
+      /** @description Newest published version. Null when no version is published. */
+      terms_version: string | null;
+    };
     /** @description The endpoint found neither an identity link nor a deletion record. There was nothing to anonymize. */
     UnknownAnonymizeIdentity: {
       /** @constant */
@@ -1975,9 +3075,13 @@ export interface operations {
       path?: never;
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AtonotaPaidPlanRequest'];
+      };
+    };
     responses: {
-      /** @description Not reachable today. The gate is closed. When the price decision closes, this response returns the new plan. */
+      /** @description Not reachable today. The card source and the P2 billing flow are not connected yet. */
       200: {
         headers: {
           [name: string]: unknown;
@@ -1988,12 +3092,38 @@ export interface operations {
           };
         };
       };
+      /** @description The `plan` field is missing, is not text or is longer than 140 characters. The `exc_type` value is `InvalidInput`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
       401: components['responses']['OturumBitti'];
       /**
        * @description Guest request (`PermissionError`), or the action is refused (`ActionRefused`).
-       *     The message names the decision state, for example `configuration_required`.
+       *     The message names the decision state and the reasons, for example `denied: payment-card`.
        */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /**
+       * @description One of two cases. The `exc_type` value tells them apart.
+       *
+       *     - `BillingNotConnected`: the gate passed, but the P2 billing flow is not connected yet.
+       *     - `PendingWrites`: the request already holds unsaved writes. The final step does not start
+       *       and the plan is not checked.
+       *
+       *     Nothing is written in either case.
+       */
+      409: {
         headers: {
           [name: string]: unknown;
         };
@@ -2153,6 +3283,125 @@ export interface operations {
         content: {
           'application/json': components['schemas']['FrappeError'];
         };
+      };
+    };
+  };
+  grantImpersonationConsent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * @description Maximum consent duration in seconds, capped by the support session deadline.
+           * @default 1800
+           */
+          expires_in?: number;
+          /** @description Name of the active `PLT Support Session` record on this site. */
+          support_session: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Impersonation consent is recorded for the signed-in member. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              consent_id: string;
+              expires_in: number;
+              /** @enum {string} */
+              status: 'Active';
+              support_session: string;
+              target_user: string;
+            };
+          };
+        };
+      };
+      /** @description The caller's session has expired. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Guest caller */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Too many requests. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  impersonateUser: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Support reason recorded in the audit log and user alert notification. */
+          reason: string;
+          /** @description Identifier of the consenting tenant member to impersonate. */
+          user: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The cookie session switches to the consenting target user. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              expires_in: number;
+              impersonated_by: string;
+              support_session: string;
+              user: string;
+            };
+          };
+        };
+      };
+      /** @description The caller's session has expired. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Missing support session */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Too many requests. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };
@@ -2397,6 +3646,62 @@ export interface operations {
       429: components['responses']['IstekSiniri'];
     };
   };
+  revokeImpersonationConsent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': {
+          /** @description Optional `PLT Support Session` name; omit to revoke all active consents of the caller. */
+          support_session?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description Consent is revoked and bound server sessions are terminated. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              ended_sessions: number;
+              revoked_consents: string[];
+              /** @enum {string} */
+              status: 'Revoked';
+              target_user: string;
+            };
+          };
+        };
+      };
+      /** @description The caller's session has expired. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Guest caller */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Too many requests. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   setupKeycloakLogin: {
     parameters: {
       query?: never;
@@ -2442,9 +3747,77 @@ export interface operations {
       429: components['responses']['IstekSiniri'];
     };
   };
+  startLink: {
+    parameters: {
+      query: {
+        /** @description The alias of an open sign-in platform of this site, for example `facebook`. */
+        provider: string;
+        /** @description The relative path to return to after the link. The rule is the same as on `start_login`. */
+        redirect_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The link flow has started. The browser goes to the Keycloak authorization address with `kc_action`. */
+      302: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The platform, a parameter or `redirect_to` is not valid. The response is an HTML page. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request has no session, the session has no matching identity link, or identity-sync refused the site. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      429: components['responses']['IstekSiniri'];
+      /** @description identity-sync or Keycloak did not answer. The response is an HTML page. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   startLogin: {
     parameters: {
       query?: {
+        /**
+         * @description The level of authentication asked from Keycloak. `admin` needs a passkey or a hardware key. Another value returns 400.
+         *     A user with the System Manager role must come back with `acr=admin`. Otherwise no session opens.
+         *     The first attempt of such a user restarts with `acr_values=admin`. The restarted attempt is refused with 403 if `acr` is still not `admin`.
+         */
+        acr_values?: 'employee' | 'admin';
+        /**
+         * @description Only 0 is accepted. Keycloak must confirm a sign-in made during this attempt.
+         *     The callback refuses the sign-in with 403 when `auth_time` is older than the start of the attempt. Another value returns 400.
+         */
+        max_age?: 0;
+        /**
+         * @description Only `login` is accepted. Keycloak then asks for the credentials even with an open session.
+         *     The re-authentication address of a sensitive operation sends it (see `x-sensitive-operations`). Another value returns 400.
+         */
+        prompt?: 'login';
+        /**
+         * @description The alias of an open sign-in platform of this site (G-159, AJA-473). Example: `google`.
+         *     The server checks the alias against the `list_login_providers` list. It then adds `kc_idp_hint=<alias>`.
+         *     The browser goes straight to the platform page. Any other value returns 400 and makes no redirect.
+         *     If identity-sync does not answer, the endpoint returns 503. Without `provider` the Keycloak sign-in page opens.
+         */
+        provider?: string;
         /**
          * @description Relative path to return to after sign-in. It starts with `/`. It cannot start with `//`.
          *     It cannot contain a backslash anywhere. It cannot contain a space or a control character.
@@ -2470,7 +3843,7 @@ export interface operations {
         headers: {
           /**
            * @description Keycloak authorization address. The address carries `state`, `nonce`, `code_challenge`, `code_challenge_method=S256` and `redirect_uri`.
-           *     The `redirect_uri` value is the `keycloak_callback` endpoint of this site.
+           *     The `redirect_uri` value is the `keycloak_callback` endpoint of this site, by its public name `/api/method/sign_in.complete` (AJA-5417).
            */
           Location?: string;
           /**
@@ -2510,6 +3883,192 @@ export interface operations {
       };
     };
   };
+  startSupportSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          ticket: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The session cookie is set. The body names the user and the remaining seconds. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              expires_in: number;
+              user: string;
+            };
+          };
+        };
+      };
+      /** @description Press refused the ticket */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Too many requests. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  unlinkAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          provider: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The link is gone, or it did not exist. The reply is the new list. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['LinkedAccounts'];
+          };
+        };
+      };
+      /** @description The body or the platform is not valid. The `exc_type` value is `InvalidInput`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /**
+       * @description The request has no session, the session has no matching identity link, or the person is not a member of this tenant.
+       *     The `exc_type` value is `PermissionError`, `IdentityLinkMissing` or `LoginReadForbidden`.
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The link is the last way to sign in. The link stays. The `exc_type` value is `LastSignInMethod`. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+      /** @description identity-sync or Keycloak did not answer. The `exc_type` value is `IdentityServiceUnavailable`. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+    };
+  };
+  getDataProtectionCountryRule: {
+    parameters: {
+      query: {
+        /** @description ISO 3166-1 alpha-2 country code of the user. Small letters are accepted. */
+        country: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The rule of the country. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @description The `country_rule` shape of `data_protection.schema.json`. */
+            message: Record<string, unknown>;
+          };
+        };
+      };
+      /** @description The country code is not valid or no law record covers the country. The `exc_type` value is `NoDataProtectionRuleError`. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  getSubprocessorList: {
+    parameters: {
+      query?: {
+        /** @description Version number of an older list. Leave it empty for the current list. */
+        list_version?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One version of the list. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @description The `subprocessor_list` shape of `data_protection.schema.json`. */
+            message: Record<string, unknown>;
+          };
+        };
+      };
+      /** @description The version does not exist or no list is published yet. The `exc_type` value is `SubprocessorListError`. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
   identityAnonymizeUser: {
     parameters: {
       query?: never;
@@ -2523,7 +4082,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The account is anonymized or the identity is unknown. A repeated request gets the same body. */
+      /** @description The account is anonymized, the identity is unknown, or a legal hold keeps the account. A repeated request gets the same body. */
       200: {
         headers: {
           [name: string]: unknown;
@@ -2649,14 +4208,16 @@ export interface operations {
         content: {
           'application/json': {
             message: {
+              /** @description The role profiles in the user's `role_profiles` table. */
               role_profiles: string[];
+              /** @description The assigned roles, the rows of the user's `roles` table. */
               roles: string[];
               user: string;
             };
           };
         };
       };
-      /** @description An unknown query field. `exc_type` is `InvalidInput`. */
+      /** @description A manager sent an unknown query field. `exc_type` is `InvalidInput`. */
       400: {
         headers: {
           [name: string]: unknown;
@@ -2686,9 +4247,21 @@ export interface operations {
           dry_run: boolean;
           email: string;
           first_name?: string;
+          /** @description Language tag. Defaults to the request language. */
+          language?: string;
           last_name?: string;
+          /**
+           * @description Automatic order puts family names first for ja, zh, ko and hu.
+           * @default auto
+           * @enum {string}
+           */
+          name_order?: 'auto' | 'given_first' | 'family_first';
           /** @description Required when `dry_run` is false. The digest of the preview. */
           preview_digest?: string;
+          /** @description Reading of the name */
+          pronunciation?: string;
+          second_last_name?: string;
+          title?: string;
         };
       };
     };
@@ -2701,6 +4274,8 @@ export interface operations {
         content: {
           'application/json': {
             message: {
+              /** @description Title and ordered nonempty name parts. Empty when no name was provided. */
+              display_name: string;
               dry_run: boolean;
               /** @description Only in a preview. The run must send it back. */
               preview_digest?: string;
@@ -2711,11 +4286,17 @@ export interface operations {
               }[];
               /** @description The Keycloak id of the user. Null in a preview when the user does not exist yet. */
               subject: string | null;
+              warnings: components['schemas']['NameWarnings'];
             };
           };
         };
       };
-      /** @description An unknown field, a wrong e-mail, a missing `dry_run` or a run without its `preview_digest`. `exc_type` is `InvalidInput`. */
+      /**
+       * @description An unknown field, a wrong e-mail, a missing `dry_run` or a run without its `preview_digest`. `exc_type` is `InvalidInput`.
+       *     A name or an e-mail local part with a word that mixes Latin letters with Cyrillic or Greek letters also gets `InvalidInput` (CC-P256).
+       *     For example "pаypal" with the Cyrillic "а" is refused. identity-sync is not called.
+       *     A name with an invisible character, such as the zero-width joiner U+200D, also gets `InvalidInput`.
+       */
       400: {
         headers: {
           [name: string]: unknown;
@@ -2823,6 +4404,9 @@ export interface operations {
        *     - If a field is missing or malformed, it returns `InvalidInput`. Examples are these.
        *       `email` is missing. `email_verified` is missing. `enabled` is not true or false.
        *       `first_name` is not text. `role_profiles` has a role profile that does not exist.
+       *       `first_name`, `last_name` or the local part of `email` has a word that mixes Latin letters
+       *       with Cyrillic or Greek letters, for example "paypal" with the Cyrillic "а" (CC-P256).
+       *       `first_name` or `last_name` has an invisible character, such as the zero-width joiner U+200D.
        */
       400: {
         headers: {
@@ -2855,6 +4439,105 @@ export interface operations {
       417: components['responses']['GovdeBozuk'];
       429: components['responses']['IstekSiniri'];
       500: components['responses']['IdentityLockRetryExhausted'];
+      503: components['responses']['AnahtarListesiYok'];
+    };
+  };
+  reserveCompanyAddress: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description The requested address as the person wrote it, for example "ACME Yazılım". */
+          address: string;
+          /** @description Identifier of the application. Surrounding spaces are removed. */
+          application: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The address belongs to this application. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description The normalized address. */
+              address: string;
+              application: string;
+              /** @description true when this application already held the address. */
+              replayed: boolean;
+            };
+          };
+        };
+      };
+      /** @description An unknown field, a missing application, or an address that is not valid. `exc_type` is `InvalidInput`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The caller is not a “System Manager”. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Another application holds the address. `exc_type` is `CompanyAddressTaken`. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  setCompanyStatus: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetCompanyStatusRequest'];
+      };
+    };
+    responses: {
+      /** @description The latest status of the company. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['SetCompanyStatusResult'];
+          };
+        };
+      };
+      400: components['responses']['GirdiGecersiz'];
+      401: components['responses']['ServisBelirteciReddi'];
+      403: components['responses']['ServisYetkisiYok'];
+      /** @description The company is closed permanently. The `exc_type` value is `CompanyClosed`. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      417: components['responses']['GovdeBozuk'];
+      429: components['responses']['IstekSiniri'];
       503: components['responses']['AnahtarListesiYok'];
     };
   };
@@ -2947,6 +4630,80 @@ export interface operations {
         };
         content?: never;
       };
+      /** @description The change would remove the last active “Tenant Admin”. `exc_type` is `LastTenantAdmin`. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  switchCompany: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description The Keycloak organisation id of the target company. */
+          organization: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The membership is active. The reply holds the membership record and the new menu. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description The shell menu of the company, as `platform_core.api.shell.get_bootstrap` returns it. */
+              bootstrap: Record<string, unknown>;
+              /** @description The name of the active `PLT Organization Membership` record. */
+              membership: string;
+              organization: string;
+            };
+          };
+        };
+      };
+      /** @description The body has an unknown field. The `exc_type` value is `InvalidInput`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /**
+       * @description The request has no session, the value names another company, or the membership is not active.
+       *     The `exc_type` value is `PermissionError`.
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The `organization` value is missing, empty or longer than 140 characters. The `exc_type` value is `ValidationError`. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
     };
   };
   keycloakBackchannelLogout: {
@@ -3001,6 +4758,931 @@ export interface operations {
       };
       429: components['responses']['IstekSiniri'];
       503: components['responses']['AnahtarListesiYok'];
+    };
+  };
+  confirmParentalConsentGet: {
+    parameters: {
+      query: {
+        token: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Parental consent is recorded and personal data features are opened. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @enum {string} */
+              age_class: 'minor';
+              /** Format: date-time */
+              approved_at: string;
+              consent_id: string;
+              /** @enum {string} */
+              consent_status: 'approved';
+              personal_data_processing_allowed: boolean;
+              /** @enum {string} */
+              verified_via: 'guardian_email';
+            };
+          };
+        };
+      };
+      /** @description Missing, malformed or unknown parameter. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Unknown or already-used confirmation token. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Expired confirmation token. */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  confirmParentalConsentPost: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          token: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Parental consent is recorded and personal data features are opened. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @enum {string} */
+              age_class: 'minor';
+              /** Format: date-time */
+              approved_at: string;
+              consent_id: string;
+              /** @enum {string} */
+              consent_status: 'approved';
+              personal_data_processing_allowed: boolean;
+              /** @enum {string} */
+              verified_via: 'guardian_email';
+            };
+          };
+        };
+      };
+      /** @description Missing, malformed or unknown parameter. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Unknown or already-used confirmation token. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description Expired confirmation token. */
+      410: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  eraseRecord: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description DocType of the record. */
+          doctype: string;
+          /** @description Name of the record. */
+          name: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The decision and what changed. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['ErasureResult'];
+          };
+        };
+      };
+      /** @description The body has an unknown parameter. The `exc_type` value is `InvalidInput`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /** @description The session has no delete permission on the record. The `exc_type` value is `PermissionError`. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The record does not exist. The `exc_type` value is `DoesNotExistError`. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The DocType or the record name is missing. The `exc_type` value is `ValidationError`. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  getParentalConsentStatus: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Stored parental consent status for the signed-in user. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @enum {string|null} */
+              age_class: 'minor' | 'adult' | null;
+              /** @enum {string} */
+              consent_status:
+                'unclassified' | 'not_required' | 'pending_parental_consent' | 'approved';
+              parental_consent_id: string | null;
+              personal_data_processing_allowed: boolean;
+              requires_parental_consent: boolean;
+            };
+          };
+        };
+      };
+      /** @description Unknown parameter supplied. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /** @description The request has no session. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  placeLegalHold: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Why the data is held. */
+          reason: string;
+          /** @description The held DocType. Required for the Document Type and Record scopes. */
+          reference_doctype?: string;
+          /** @description The held record. Required for the Record scope. */
+          reference_name?: string;
+          /**
+           * @description What the hold covers.
+           * @enum {string}
+           */
+          scope: 'Person' | 'Document Type' | 'Record';
+          /** @description The person under hold. Required for the Person scope. */
+          user?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The hold is placed. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['LegalHold'];
+          };
+        };
+      };
+      /** @description The body has an unknown parameter. The `exc_type` value is `InvalidInput`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /** @description The session has no `PLT Legal Hold Manager` role. The `exc_type` value is `PermissionError`. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The scope, the reason or the held person, DocType or record is missing. The `exc_type` value is `ValidationError`. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  releaseLegalHold: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Record name of the hold. */
+          name: string;
+          /** @description Why the hold is released. */
+          release_reason: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The hold is released. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['LegalHold'];
+          };
+        };
+      };
+      /** @description The body has an unknown parameter. The `exc_type` value is `InvalidInput`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /** @description The session has no `PLT Legal Hold Manager` role, or the hold is already released. The `exc_type` value is `PermissionError`. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The hold does not exist. The `exc_type` value is `DoesNotExistError`. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The release reason is missing. The `exc_type` value is `ValidationError`. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  requestPersonalData: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': Record<string, unknown>;
+      };
+    };
+    responses: {
+      /** @description The request is saved. Frappe mails the link to the user. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              name: string;
+            };
+          };
+        };
+      };
+      /** @description The body names a parameter. The `exc_type` value is `InvalidInput`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /** @description The request has no session, or the account is below the digital consent age and awaits parental consent (`ParentalConsentRequired`). The `exc_type` value is `PermissionError` or `ParentalConsentRequired`. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  submitAgeConsent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          age: number;
+          country?: string;
+          /** Format: email */
+          guardian_email?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Age class is stored and guardian verification status is returned. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @enum {string} */
+              age_class: 'minor' | 'adult';
+              /** @enum {string} */
+              consent_status: 'not_required' | 'pending_parental_consent' | 'approved';
+              country: string;
+              minimum_age: number;
+              parental_consent_id?: string | null;
+              personal_data_processing_allowed: boolean;
+              requires_parental_consent: boolean;
+              /** @enum {string} */
+              rule_source: 'country' | 'platform_default';
+              verification_sent: boolean;
+            };
+          };
+        };
+      };
+      /** @description Invalid age, invalid guardian e-mail, self guardian e-mail or forbidden field such as date of birth. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /** @description The request has no session. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  getMyNotificationSettings: {
+    parameters: {
+      query?: {
+        /** @description Optional. Only the session user's own name is accepted. Another name returns 403. */
+        user?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The notification switches of the session user. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings. */
+              account_url: string | null;
+              enable_email_assignment: boolean;
+              enable_email_event_reminders: boolean;
+              enable_email_mention: boolean;
+              enable_email_notifications: boolean;
+              enable_email_share: boolean;
+              enable_email_threads_on_assigned_document: boolean;
+              enabled: boolean;
+            };
+          };
+        };
+      };
+      /** @description A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /**
+       * @description The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+       *     Another person's profile is always 403, even when other fields are wrong too.
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  getMyProfile: {
+    parameters: {
+      query?: {
+        /** @description Optional. Only the session user's own name is accepted. Another name returns 403. */
+        user?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The profile of the session user. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings. */
+              account_url: string | null;
+              /** @description Read only. Keycloak owns the e-mail. */
+              email: string;
+              first_name: string;
+              full_name: string;
+              language: string | null;
+              last_name: string | null;
+              time_zone: string | null;
+              user: string;
+              user_image: string | null;
+            };
+          };
+        };
+      };
+      /** @description A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /**
+       * @description The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+       *     Another person's profile is always 403, even when other fields are wrong too.
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  updateMyNotificationSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Frappe Notification Settings switch `enable_email_assignment`. */
+          enable_email_assignment?: boolean;
+          /** @description Frappe Notification Settings switch `enable_email_event_reminders`. */
+          enable_email_event_reminders?: boolean;
+          /** @description Frappe Notification Settings switch `enable_email_mention`. */
+          enable_email_mention?: boolean;
+          /** @description Frappe Notification Settings switch `enable_email_notifications`. */
+          enable_email_notifications?: boolean;
+          /** @description Frappe Notification Settings switch `enable_email_share`. */
+          enable_email_share?: boolean;
+          /** @description Frappe Notification Settings switch `enable_email_threads_on_assigned_document`. */
+          enable_email_threads_on_assigned_document?: boolean;
+          /** @description Frappe Notification Settings switch `enabled`. */
+          enabled?: boolean;
+          /** @description Optional. Only the session user's own name is accepted. Another name returns 403. */
+          user?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The settings are saved. The reply is the new settings. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings. */
+              account_url: string | null;
+              enable_email_assignment: boolean;
+              enable_email_event_reminders: boolean;
+              enable_email_mention: boolean;
+              enable_email_notifications: boolean;
+              enable_email_share: boolean;
+              enable_email_threads_on_assigned_document: boolean;
+              enabled: boolean;
+            };
+          };
+        };
+      };
+      /** @description A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /**
+       * @description The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+       *     Another person's profile is always 403, even when other fields are wrong too.
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  updateMyProfile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description First name. Required to be non-empty when sent. */
+          first_name?: string;
+          /** @description An open language */
+          language?: string;
+          /** @description Last name. An empty value removes it. */
+          last_name?: string | null;
+          /** @description An IANA time zone */
+          time_zone?: string;
+          /** @description Optional. Only the session user's own name is accepted. Another name returns 403. */
+          user?: string;
+          /** @description File address of this site. An empty value removes it. */
+          user_image?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The profile is saved. The reply is the new profile. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description Keycloak's account page. Passwords and sessions change there. `null` without Keycloak settings. */
+              account_url: string | null;
+              /** @description Read only. Keycloak owns the e-mail. */
+              email: string;
+              first_name: string;
+              full_name: string;
+              language: string | null;
+              last_name: string | null;
+              time_zone: string | null;
+              user: string;
+              user_image: string | null;
+            };
+          };
+        };
+      };
+      /**
+       * @description A field is unknown or a value is not valid. The `exc_type` value is `InvalidInput`.
+       *     An `email` field gives `EmailChangeNotAllowed`.
+       */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /**
+       * @description The request has no session, or `user` names another person. The `exc_type` value is `PermissionError`.
+       *     Another person's profile is always 403, even when other fields are wrong too.
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  getConsentPreferences: {
+    parameters: {
+      query?: {
+        /** @description Id from an earlier answer. Only a visitor without a session sends it. */
+        consent_id?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The record, or the closed default. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['ConsentPreference'];
+          };
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  sendMeasurementEvent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Id from an earlier answer. Only a visitor without a session sends it. */
+          consent_id?: string;
+          event: {
+            name: string;
+            properties?: {
+              [key: string]: string | number | boolean | null;
+            };
+          };
+          /** @enum {string} */
+          purpose:
+            'performance' | 'product_analytics' | 'advertising_measurement' | 'personalization';
+        };
+      };
+    };
+    responses: {
+      /** @description Whether the event reached the vendor. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              forwarded: boolean;
+              /** @enum {string} */
+              reason: 'sent' | 'no_consent' | 'no_vendor' | 'vendor_error';
+            };
+          };
+        };
+      };
+      /** @description The purpose or the event is not valid. The `exc_type` value is `ValidationError`. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  saveConsentPreferences: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Id from an earlier answer. Only a visitor without a session sends it. */
+          consent_id?: string;
+          /** @description True opens a purpose. False or a missing purpose keeps it closed. */
+          preferences: {
+            advertising_measurement?: boolean;
+            performance?: boolean;
+            personalization?: boolean;
+            product_analytics?: boolean;
+          };
+        };
+      };
+    };
+    responses: {
+      /** @description The saved record. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['ConsentPreference'];
+          };
+        };
+      };
+      /** @description A purpose or a value is not valid. The `exc_type` value is `ValidationError`. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      429: components['responses']['IstekSiniri'];
+    };
+  };
+  withdrawConsent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': {
+          /** @description Id from an earlier answer. Only a visitor without a session sends it. */
+          consent_id?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The closed record. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['ConsentPreference'];
+          };
+        };
+      };
+      429: components['responses']['IstekSiniri'];
     };
   };
   approveEnterpriseIdpException: {
@@ -3094,6 +5776,50 @@ export interface operations {
       };
       /** @description The named record is not the current grant. The `exc_type` value is `ValidationError`. */
       417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+    };
+  };
+  listActiveOrganizationMemberships: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The active memberships of the site. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description One row per active membership. */
+              members: {
+                /** @description Name of the membership record. */
+                membership: string;
+                /** @description Keycloak organisation id. */
+                organization: string;
+                /** @description Keycloak user id. Null without an identity link. */
+                subject: string | null;
+              }[];
+              /** @description Keycloak organisation ids of the site, sorted. */
+              organizations: string[];
+            };
+          };
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /** @description Guest or no `System Manager` role. The `exc_type` value is `PermissionError`. */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -3880,6 +6606,114 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+    };
+  };
+  acceptTerms: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Language of the shown text. It must be open in contracts/locales.json. */
+          shown_locale: string;
+          /**
+           * @description Id of the binding text.
+           * @default terms-of-use
+           */
+          terms_id?: string;
+          /** @description Version of the shown text. It must be published. */
+          terms_version: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The acceptance record, and the new state of the user. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['TermsAcceptanceResult'];
+          };
+        };
+      };
+      /** @description The CSRF header is missing or wrong. The `exc_type` value is `CSRFTokenError`. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /**
+       * @description Guest request, or the session has no Keycloak subject of the user's identity link.
+       *     The `exc_type` value is `PermissionError` or `IdentityLinkMissing`.
+       */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description A required field is missing. The `exc_type` value is `ValidationError`. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+      /** @description The version is not published, or the language is not open. The `exc_type` value is `TermsAcceptanceRefused`. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
+      };
+    };
+  };
+  getCurrentTerms: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The current version and the state of the signed-in user. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['TermsStatus'];
+          };
+        };
+      };
+      401: components['responses']['OturumBitti'];
+      /** @description Guest request. The `exc_type` value is `PermissionError`. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
+        };
       };
     };
   };

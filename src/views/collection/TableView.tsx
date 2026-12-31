@@ -1,14 +1,16 @@
 import { Checkbox } from 'antd';
-import { Link } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 
-import { useCollectionText } from './messages';
+import { fieldLabel, useCollectionText } from './messages';
 import { displayCell } from './presentation';
 import { isNumeric } from './model';
+import { RecordLink } from './RecordLink';
 import type { ViewProps } from './types';
 export function TableView({
   definition,
+  title = definition.label,
   rows,
   selecting,
   selected,
@@ -24,15 +26,18 @@ export function TableView({
 }) {
   const text = useCollectionText();
   const format = useFormat();
+  const names = useDisplayNames();
   return (
     <div
       className="collection-scroll"
       tabIndex={0}
       role="region"
-      aria-label="Kayıt tablosu yatay kaydırma"
+      aria-label={text('collection.table.scrollLabel')}
     >
       <table className="collection-table" data-view="table">
-        <caption className="collection-sr-only">{definition.label} kayıtları</caption>
+        <caption className="collection-sr-only">
+          {text('collection.table.caption', { label: title })}
+        </caption>
         <thead>
           <tr>
             {selecting && (
@@ -54,9 +59,9 @@ export function TableView({
                 scope="col"
                 className={isNumeric(field) ? 'collection-number' : 'collection-text'}
               >
-                {field.label}
+                {fieldLabel(field, text)}
                 {field.sensitivity === 'restricted' && (
-                  <span className="collection-sensitive">Hassas alan</span>
+                  <span className="collection-sensitive">{text('collection.table.sensitive')}</span>
                 )}
               </th>
             ))}
@@ -69,7 +74,9 @@ export function TableView({
                 <td className="collection-selection">
                   <Checkbox
                     className="collection-checkbox collection-hit"
-                    aria-label={text('collection.row.select', { name: row.name })}
+                    aria-label={text('collection.row.select', {
+                      name: names.record(definition.doctype, row.name),
+                    })}
                     checked={selected.includes(row.name)}
                     onChange={(event) => {
                       onSelect(
@@ -87,11 +94,11 @@ export function TableView({
                   className={isNumeric(field) ? 'collection-number' : 'collection-text'}
                 >
                   {recordHref && field.fieldname === 'name' ? (
-                    <Link className="collection-record-link" to={recordHref(row.name)}>
-                      {displayCell(row, field, format)}
-                    </Link>
+                    <RecordLink name={row.name} to={recordHref(row.name)}>
+                      {displayCell(row, field, format, text, names.record)}
+                    </RecordLink>
                   ) : (
-                    displayCell(row, field, format)
+                    displayCell(row, field, format, text, names.record)
                   )}
                 </td>
               ))}

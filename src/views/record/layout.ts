@@ -1,3 +1,5 @@
+import type { PersonNameOrder } from '@/app/locale/international';
+
 import { type ConditionContext, evaluateFieldState } from './conditions';
 import type { DocField } from './types';
 
@@ -30,6 +32,31 @@ export interface FormLayout {
 export interface BuildLayoutOptions extends ConditionContext {
   isPhoneViewport: boolean;
   defaultTabLabel: string;
+  nameOrder?: PersonNameOrder | undefined;
+}
+
+/**
+ * In a person schema with `first_name`, a single name (mononym) is valid without a surname
+ * (CW-P18-A, CC-P264).
+ */
+export const isOptionalPersonSurname = (
+  fields: readonly Pick<DocField, 'fieldname'>[],
+  field: Pick<DocField, 'fieldname'>,
+): boolean =>
+  field.fieldname === 'last_name' && fields.some((item) => item.fieldname === 'first_name');
+
+const FAMILY_NAMES = ['last_name', 'second_last_name'];
+
+/** With the `family_first` rule the family name fields move before the given name field. */
+function orderNameFields(fields: DocField[], nameOrder?: PersonNameOrder): DocField[] {
+  const given = fields.findIndex((field) => field.fieldname === 'first_name');
+  if (nameOrder !== 'family_first' || given < 0) return fields;
+  const family = fields.filter(
+    (field, index) => index > given && FAMILY_NAMES.includes(field.fieldname),
+  );
+  const rest = fields.filter((field) => !family.includes(field));
+  rest.splice(given, 0, ...family);
+  return rest;
 }
 
 export function isLayoutBreakFieldType(fieldtype: string): boolean {
@@ -177,7 +204,9 @@ export function buildFormLayout(
       if (!section.visible) {
         continue;
       }
-      const nonEmptyColumns = section.columns.filter((col) => col.fields.length > 0);
+      const nonEmptyColumns = section.columns
+        .filter((col) => col.fields.length > 0)
+        .map((col) => ({ ...col, fields: orderNameFields(col.fields, options.nameOrder) }));
       if (nonEmptyColumns.length === 0) {
         continue;
       }

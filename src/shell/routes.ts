@@ -22,15 +22,14 @@
 import type { Icon } from '@phosphor-icons/react';
 import {
   Buildings,
-  CalendarCheck,
   FileText,
   Flask,
   House,
   PlugsConnected,
-  Plus,
   Robot,
   Rows,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkle,
   SquaresFour,
   UserCircle,
@@ -42,7 +41,7 @@ import { createElement, lazy } from 'react';
 
 import { DEMO_PATH_PREFIX } from '@/app/demo-mode';
 
-import type { AppLanguage } from '@/app/locale';
+import type { AppLanguage, MessageKey } from '@/app/locale';
 import type { ModuleRegistration } from '@/modules';
 import { moduleRegistrations } from '@/modules';
 import type { RouteObject } from 'react-router-dom';
@@ -51,7 +50,9 @@ export interface RouteEntry {
   path: string;
   label: string;
   /** The menu label in each language (AJA-3611). The menu follows the account's language. */
-  labels?: Readonly<{ tr: string; en: string } & Partial<Record<AppLanguage, string>>>;
+  labels?: Readonly<Record<AppLanguage, string>>;
+  /** Catalogue key of a shell page's menu label (CW-P2). It wins over `labels`. */
+  labelKey?: MessageKey;
   icon: Icon;
   load: () => Promise<{ default: ComponentType }>;
 }
@@ -96,15 +97,18 @@ const moduleIcons: Record<string, Icon> = {
   account: UserCircle,
   administration: ShieldCheck,
   'ai-providers': PlugsConnected,
-  hr: CalendarCheck,
-  'hr-new': Plus,
+  customization: SlidersHorizontal,
+  identity: UsersThree,
   'site-plan': Buildings,
   'ai-operations': Robot,
   customers: UsersThree,
+  // The operator page uses an icon already in the bundle (CW-P37).
+  operator: ShieldCheck,
+  // The invoices page uses an icon already in the bundle.
+  billing: FileText,
   // Settings pages use an icon already in the bundle. A new icon would exceed the total JS limit.
   settings: Wrench,
   'settings-branding': Wrench,
-  'settings-hr': Wrench,
 };
 
 /** The `modules` task's entries (`src/modules/registry.ts`). The shell only converts the format. */
@@ -125,6 +129,7 @@ export const lazyRoutes: RouteEntry[] = [
     path: '/',
     label: 'Bekleyenler',
     labels: { en: 'Pending', tr: 'Bekleyenler' },
+    labelKey: 'shell.home.title',
     icon: House,
     load: () => import('./pages/HomePage'),
   },
@@ -132,6 +137,7 @@ export const lazyRoutes: RouteEntry[] = [
     path: '/asistan',
     label: 'Asistan',
     labels: { en: 'Assistant', tr: 'Asistan' },
+    labelKey: 'shell.assist.title',
     icon: Sparkle,
     load: () => import('./pages/AssistantPage'),
   },
@@ -154,6 +160,12 @@ export const lazyRoutes: RouteEntry[] = [
           label: 'Kontrol denemesi',
           icon: SquaresFour,
           load: () => import('@/components/controls/demo/ControlsDemoPage'),
+        },
+        {
+          path: '/_demo/dialog',
+          label: 'Pencere denemesi',
+          icon: SquaresFour,
+          load: () => import('@/components/dialog/demo/DialogDemoPage'),
         },
         {
           path: '/_demo/dil',
@@ -186,6 +198,12 @@ export const lazyRoutes: RouteEntry[] = [
           load: () => import('./tour/demo/TourDemoPage'),
         },
         {
+          path: '/_demo/tax-status',
+          label: 'Vergi durumu denemesi',
+          icon: Flask,
+          load: () => import('@/modules/pricing/demo/TaxStatusDemoPage'),
+        },
+        {
           path: '/_demo/billing',
           label: 'Fatura denemesi',
           icon: Flask,
@@ -198,10 +216,22 @@ export const lazyRoutes: RouteEntry[] = [
           load: () => import('@/modules/site-plan/demo/PlanDetailDemoPage'),
         },
         {
+          path: '/_demo/site-plan',
+          label: 'Site ve plan denemesi',
+          icon: Flask,
+          load: () => import('@/modules/site-plan/demo/SitePlanDemoPage'),
+        },
+        {
           path: '/_demo/xss',
           label: 'XSS denemesi',
           icon: Flask,
           load: () => import('@/components/safe-html/demo/XssDemoPage'),
+        },
+        {
+          path: '/_demo/olcum',
+          label: 'Reklam ölçümü denemesi',
+          icon: Flask,
+          load: () => import('@/analytics/demo/MeasurementDemoPage'),
         },
       ]
     : []),
@@ -223,23 +253,18 @@ export const collectionRoutes: RouteEntry[] = [
     path: '/:module/:doctype/:name',
     label: 'Kayıt',
     icon: FileText,
-    load: () => import('./pages/RecordPage'),
+    // Keep the registry and its page loaders out of the record views chunk.
+    load: async () => {
+      const { default: RecordPage } = await import('./pages/RecordPage');
+      return { default: () => createElement(RecordPage, { modules: moduleRegistrations }) };
+    },
   },
 ];
 
 /** All routes, in match order. */
 export const routeRegistry: RouteEntry[] = [...lazyRoutes, ...collectionRoutes];
 
-/**
- * These first address segments never fall through to a collection or record page.
- * `_demo` is for sample pages. `panel` is for app pages.
- * Pages under these prefixes open only via their own row in `lazyRoutes`.
- */
-export const reservedFirstSegments: readonly string[] = ['_demo', 'panel'];
-
-export function isReservedSegment(segment: string | undefined): boolean {
-  return segment !== undefined && reservedFirstSegments.includes(segment);
-}
+export { isReservedSegment, reservedFirstSegments } from './menu-groups';
 
 /**
  * Converts entries into router entries. The page is lazy-loaded with `React.lazy`.

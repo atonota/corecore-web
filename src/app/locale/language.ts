@@ -1,16 +1,5 @@
-/** Catalogue languages supported by the UI. Order follows target markets. */
-export const SUPPORTED_LANGUAGES = [
-  'tr',
-  'en',
-  'ru',
-  'de',
-  'fr',
-  'it',
-  'sv',
-  'nb',
-  'fi',
-  'es',
-] as const;
+/** Languages supported by the UI. Order does not matter. */
+export const SUPPORTED_LANGUAGES = ['tr', 'en'] as const;
 
 export type AppLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
@@ -27,8 +16,8 @@ function isSupported(value: string): value is AppLanguage {
 }
 
 /**
- * Maps the user language from the boot data to a UI catalogue language.
- * Example: `en-US` -> `en`, `fr-CA` -> `fr`. An empty or unsupported language falls back to `en`.
+ * Maps the user language from the boot data to a UI language.
+ * Example: `en-US` -> `en`. An empty or unsupported language falls back to the fallback language.
  */
 export function resolveLanguage(raw: string | null | undefined): AppLanguage {
   const code = (raw ?? '').trim().toLowerCase();
@@ -37,75 +26,40 @@ export function resolveLanguage(raw: string | null | undefined): AppLanguage {
   return isSupported(base) ? base : FALLBACK_LANGUAGE;
 }
 
+export const FINNISH_TEST_TAG = 'fi-FI';
+
 /**
- * Target market locales offered in the language selector (CW-P6).
- * Ordered by target market priority: Turkey (home market), Russia, United Kingdom, United States,
- * Canada, Switzerland, Sweden, Norway, Finland, France, Germany, Spain and Australia.
- * Each language's name is written in that language (autonym).
- * `tag` is the full locale tag used for formatting and variant lookup.
- * `language` is the root text catalogue language.
+ * Languages offered in the language button (AJA-1772).
+ * Each language's name is written in that language.
+ * `tag` is the full locale tag used for formats.
+ * `language` is the text catalogue language; its default tag (`defaultLocaleOf`) is written to `<html lang>` (IC-14).
+ * The product owner keeps two languages: English and Turkish.
+ * A saved language outside this list gives the next valid choice. See `resolveLocale`.
  */
-const RAW_UI_LOCALES = [
-  ['tr-TR', 'Türkçe'],
-  ['ru-RU', 'Русский'],
-  ['en-GB', 'English (UK)'],
-  ['en-US', 'English (US)'],
-  ['en-CA', 'English (Canada)'],
-  ['fr-CA', 'Français (Canada)'],
-  ['de-CH', 'Deutsch (Schweiz)'],
-  ['fr-CH', 'Français (Suisse)'],
-  ['it-CH', 'Italiano (Svizzera)'],
-  ['sv-SE', 'Svenska'],
-  ['nb-NO', 'Norsk bokmål'],
-  ['fi-FI', 'Suomi'],
-  ['fr-FR', 'Français'],
-  ['de-DE', 'Deutsch'],
-  ['es-ES', 'Español'],
-  ['en-AU', 'English (Australia)'],
-] as const;
+export const UI_LOCALES = [
+  { tag: 'en-GB', name: 'English (UK)', language: 'en' },
+  { tag: 'tr-TR', name: 'Türkçe', language: 'tr' },
+  ...(import.meta.env.MODE === 'e2e'
+    ? ([{ tag: FINNISH_TEST_TAG, name: 'Suomi', language: 'en' }] as const)
+    : []),
+] as const satisfies readonly { tag: string; name: string; language: AppLanguage }[];
 
-export type LocaleTag = (typeof RAW_UI_LOCALES)[number][0];
+export type LocaleTag = (typeof UI_LOCALES)[number]['tag'];
 
-export const UI_LOCALES: readonly { tag: LocaleTag; name: string; language: AppLanguage }[] =
-  RAW_UI_LOCALES.map(([tag, name]) => ({
-    tag,
-    name,
-    language: tag.slice(0, 2) as AppLanguage,
-  }));
-
-/** The UI's single fallback locale. Decision 44: British English. */
+/** The UI's single fallback language. Decision 44: British English. */
 export const FALLBACK_LOCALE: LocaleTag = 'en-GB';
-
-/** Named variant tags exported so message catalogues do not repeat format locale literals. */
-export const SWISS_GERMAN_LOCALE: LocaleTag = 'de-CH';
-export const CANADIAN_FRENCH_LOCALE: LocaleTag = 'fr-CA';
-
-/** Canonical default tag for each root catalogue language when no variant region is given. */
-const DEFAULT_LOCALE_BY_LANGUAGE: Record<AppLanguage, LocaleTag> = {
-  tr: 'tr-TR',
-  en: 'en-GB',
-  ru: 'ru-RU',
-  de: 'de-DE',
-  fr: 'fr-FR',
-  it: 'it-CH',
-  sv: 'sv-SE',
-  nb: 'nb-NO',
-  fi: 'fi-FI',
-  es: 'es-ES',
-};
 
 /**
  * Maps a raw language value to a supported locale tag. Case does not matter.
- * Example: `de` gives `de-DE`, `fr` gives `fr-FR`, `en-US` gives `en-US`, `en-NZ` gives `en-GB`.
- * An unsupported language returns `undefined`.
+ * Example: `tr` gives `tr-TR`, `en-US` gives `en-GB`. An unsupported language returns `undefined`.
  */
 export function matchLocale(raw: string | null | undefined): LocaleTag | undefined {
-  const code = (raw ?? '').trim().replace(/_/g, '-').toLowerCase();
+  const code = (raw ?? '').trim().replace('_', '-').toLowerCase();
   if (!code) return undefined;
   const exact = UI_LOCALES.find((entry) => entry.tag.toLowerCase() === code);
   if (exact) return exact.tag;
-  const base = code.split('-')[0] ?? '';
-  return isSupported(base) ? defaultLocaleOf(base) : undefined;
+  const base = code.split('-')[0];
+  return UI_LOCALES.find((entry) => entry.tag.toLowerCase().split('-')[0] === base)?.tag;
 }
 
 /**
@@ -120,14 +74,14 @@ export function resolveLocale(
   return matchLocale(profile) ?? matchLocale(tenant) ?? FALLBACK_LOCALE;
 }
 
-/** The root text catalogue language of a locale tag. */
+/** The text catalogue of a language. Example: `en` for `en-GB`. */
 export function catalogLanguage(tag: LocaleTag): AppLanguage {
   return UI_LOCALES.find((entry) => entry.tag === tag)?.language ?? FALLBACK_LANGUAGE;
 }
 
-/** The canonical default tag of a catalogue language. Example: `en-GB` for `en`, `de-DE` for `de`. */
+/** The default tag of a catalogue language. Example: `en-GB` for `en`. */
 export function defaultLocaleOf(language: AppLanguage): LocaleTag {
-  return DEFAULT_LOCALE_BY_LANGUAGE[language] ?? FALLBACK_LOCALE;
+  return UI_LOCALES.find((entry) => entry.language === language)?.tag ?? FALLBACK_LOCALE;
 }
 
 /**
@@ -147,3 +101,9 @@ export function openLanguageCodes(bootstrap: unknown): string[] {
     return typeof code === 'string' ? [code] : [];
   });
 }
+
+/** Languages of the public product page. They do not depend on the settings of a signed-in tenant. */
+export const PRODUCT_TAGS = { tr: 'tr-TR', en: 'en-GB' } as const satisfies Record<
+  AppLanguage,
+  LocaleTag
+>;

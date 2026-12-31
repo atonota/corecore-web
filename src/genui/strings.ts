@@ -66,7 +66,7 @@ export interface GenuiStrings {
     tagCheck: string;
     tagDraft: string;
   };
-  demo: { title: string; note: string; sample: string; states: string };
+  demo: { title: string; note: string; sample: string; states: string; numbers: string };
 }
 
 /** A language table may miss a text. The missing text comes from the fallback language. */
@@ -146,6 +146,7 @@ const EN: GenuiStrings = {
     note: 'The blocks on this page are samples. The events did not come from the server.',
     sample: 'Sample reply',
     states: 'Other states',
+    numbers: 'Charts and indicators',
   },
 };
 
@@ -214,17 +215,15 @@ const TR: GenuiTranslation = {
     note: 'Bu sayfadaki bloklar örnektir. Olaylar sunucudan gelmedi.',
     sample: 'Örnek yanıt',
     states: 'Öteki durumlar',
+    numbers: 'Grafik ve göstergeler',
   },
 };
 
 /** The fallback language's complete table. */
 export const GENUI_FALLBACK_STRINGS: GenuiStrings = EN;
 
-/** Raw table of every translated language. Missing languages fall back to British English. */
-export const GENUI_TRANSLATIONS: Partial<Record<AppLanguage, GenuiTranslation>> & {
-  tr: GenuiTranslation;
-  en: GenuiTranslation;
-} = { tr: TR, en: EN };
+/** Raw table of every language. A test checks that each table is complete. */
+export const GENUI_TRANSLATIONS: Record<AppLanguage, GenuiTranslation> = { tr: TR, en: EN };
 
 function present(value: unknown): boolean {
   return typeof value === 'function' || (typeof value === 'string' && value.trim() !== '');
@@ -260,9 +259,9 @@ const RESOLVED = Object.fromEntries(
     language,
     resolveGenuiStrings(table),
   ]),
-) as Partial<Record<AppLanguage, GenuiStrings>>;
+) as Record<AppLanguage, GenuiStrings>;
 
 /** Texts for a language. Missing texts are already filled from the fallback language. */
 export function genuiStrings(language: AppLanguage): GenuiStrings {
-  return RESOLVED[language] ?? GENUI_FALLBACK_STRINGS;
+  return RESOLVED[language];
 }

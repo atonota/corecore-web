@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { LanguageProvider, type SaveLanguage } from '@/app/locale';
@@ -6,6 +6,7 @@ import { LanguageProvider, type SaveLanguage } from '@/app/locale';
 import { sampleUser } from '../sampleData';
 import { ViewDataProvider } from '../view-data';
 import { SidebarFooter } from './SidebarFooter';
+import { render } from '../testing/turkish';
 
 describe('SidebarFooter kullanıcı kartı', () => {
   it('oturumdaki kişiyi gösterir, örnek kişiyi göstermez', () => {
@@ -114,7 +115,7 @@ it('kayıt sürerken kenar çubuğu daralırsa dil kaydı tamamlanır', async ()
     finish = resolve;
   });
   const saveLanguage = vi.fn<SaveLanguage>(() => pending);
-  const viewData = { saveLanguage, languageCodes: ['en', 'tr', 'de-DE'] };
+  const viewData = { saveLanguage, languageCodes: ['en', 'tr'] };
   const footer = (rail: boolean) => (
     <LanguageProvider initialLanguage="tr-TR">
       <ViewDataProvider value={viewData}>
@@ -126,7 +127,7 @@ it('kayıt sürerken kenar çubuğu daralırsa dil kaydı tamamlanır', async ()
 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dil' }));
   fireEvent.click(
-    await screen.findByText('Deutsch', { selector: '.ant-select-item-option-content span' }),
+    await screen.findByText('English (UK)', { selector: '.ant-select-item-option-content span' }),
   );
   expect(saveLanguage).toHaveBeenCalledOnce();
   const [, signal] = saveLanguage.mock.calls[0]!;
@@ -135,5 +136,5 @@ it('kayıt sürerken kenar çubuğu daralırsa dil kaydı tamamlanır', async ()
 
   await act(async () => finish());
   expect(signal.aborted).toBe(false);
-  expect(document.documentElement.lang).toBe('de-DE');
+  expect(document.documentElement.lang).toBe('en-GB');
 });

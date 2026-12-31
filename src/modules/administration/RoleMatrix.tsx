@@ -1,4 +1,6 @@
-import { Alert, Button, Checkbox, Modal, Select } from 'antd';
+import { Alert, Button, Checkbox, Select } from 'antd';
+
+import { ActionDialog } from '@/components/dialog';
 import { PlainInput as Input } from '@/components/controls';
 import {
   useCallback,
@@ -11,8 +13,9 @@ import {
 } from 'react';
 import { useModule } from '../context';
 import { failureKind, useRead } from '../data';
-import { useCopy } from '../messages';
-import { moduleRegistrations } from '../registry';
+import { useMessage } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
+import { BILLING_ACCESS, moduleRegistrations } from '../registry';
 import type { AdminClient } from '../runtime';
 import {
   LEVEL_RIGHTS,
@@ -22,13 +25,13 @@ import {
   type PermissionRow,
   type Right,
 } from './contracts';
-import { fill } from './format';
 import { AdminResource } from './shared';
 import './admin.css';
 
 /**
  * Record types asked for at the start: the business types that the panel pages read.
  * Platform types (`PLT ` prefix) are closed to the tenant admin.
+ * The billing permission (`BILLING_ACCESS`) is not a record type.
  * The server decides which type is open (`tenant_admin.grantable_type`).
  * A type that gets 403 from the server is not shown in the matrix. For example, `Reseller Customer Link`.
  * A type that the server does not have gets 404. This type is not shown in the matrix either (AJA-3762).
@@ -37,7 +40,7 @@ const STARTING_DOCTYPES = [
   ...new Set(
     moduleRegistrations
       .flatMap((entry) => entry.requires ?? [])
-      .filter((doctype) => !doctype.startsWith('PLT ')),
+      .filter((doctype) => !doctype.startsWith('PLT ') && doctype !== BILLING_ACCESS),
   ),
 ];
 
@@ -55,7 +58,8 @@ function rowsFor(doctype: string, rows: PermissionRow[]): PermissionRow[] {
 }
 
 export function RoleMatrix({ admin }: { admin: AdminClient }) {
-  const copy = useCopy();
+  const m = useMessage();
+  const names = useDisplayNames();
   const id = useId();
   const [role, setRole] = useState<string>();
   const [doctypes, setDoctypes] = useState<string[]>(STARTING_DOCTYPES);
@@ -65,7 +69,11 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
   const [changes, setChanges] = useState<Map<ChangeKey, boolean>>(new Map());
   const [reviewing, setReviewing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [outcome, setOutcome] = useState<{ saved: boolean; failed: string[] }>();
+  // A save result belongs to the role it started on. Another role never shows it.
+  const [outcome, setOutcome] = useState<{ role: string; saved: boolean; failed: string[] }>();
+  // The role the admin asked to open while the current role still has unsaved changes.
+  const [pendingRole, setPendingRole] = useState<string>();
+  const roleRef = useRef<string>();
   const loadRoles = useCallback(
     async (signal: AbortSignal) => parseRoles(await admin.listRoles({ signal })),
     [admin],
@@ -111,6 +119,9 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
     roles.state.status === 'ready'
       ? roles.state.data.find((entry) => entry.name === role)
       : undefined;
+  const roleOptions = names.roleOptions(
+    roles.state.status === 'ready' ? roles.state.data.map((entry) => entry.name) : [],
+  );
   const readOnly = roleInfo?.standard ?? true;
   const rows = matrix.state.status === 'ready' ? matrix.state.data.rows : [];
   // Show a note only for a closed or missing type the admin added.
@@ -168,8 +179,13 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
     [changes],
   );
 
+  /**
+   * Sends the draft of the role it started on. Successful rows leave the draft; failed rows
+   * stay for a retry on the same role. A result that returns after a role switch is dropped.
+   */
   async function save() {
     if (!role || saving) return;
+    const savedRole = role;
     setSaving(true);
     const groups = new Map<
       string,
@@ -186,41 +202,68 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
       groups.set(key, group);
     }
     const results = await Promise.allSettled(
-      [...groups.values()].map((group) => admin.setRolePermission({ role, ...group }, {})),
+      [...groups.values()].map((group) =>
+        admin.setRolePermission({ role: savedRole, ...group }, {}),
+      ),
     );
+    setSaving(false);
+    if (roleRef.current !== savedRole) return;
     const failed: string[] = [];
-    const remaining = new Map(changes);
+    const sent: [ChangeKey, boolean][] = [];
     [...groups.values()].forEach((group, index) => {
       if (results[index]?.status === 'fulfilled') {
-        for (const right of Object.keys(group.permissions))
-          remaining.delete(keyOf(group.doctype, group.permlevel, right as Right));
-      } else failed.push(fill(copy.rowFailed, { doctype: group.doctype, level: group.permlevel }));
+        for (const [right, after] of Object.entries(group.permissions))
+          sent.push([keyOf(group.doctype, group.permlevel, right as Right), after]);
+      } else
+        failed.push(
+          m('modules.common.rowFailed', {
+            doctype: names.doctype(group.doctype),
+            level: group.permlevel,
+          }),
+        );
     });
-    setChanges(remaining);
-    setSaving(false);
+    setChanges((current) => {
+      const next = new Map(current);
+      // Remove only the value that was sent. A newer edit of the same box stays in the draft.
+      for (const [key, after] of sent) if (next.get(key) === after) next.delete(key);
+      return next;
+    });
     setReviewing(false);
-    setOutcome({ saved: failed.length === 0, failed });
+    setOutcome({ role: savedRole, saved: failed.length === 0, failed });
     matrix.refresh();
   }
 
-  function chooseRole(next: string) {
+  function openRole(next: string) {
+    roleRef.current = next;
     setRole(next);
     setChanges(new Map());
     setOutcome(undefined);
+    setReviewing(false);
+    setPendingRole(undefined);
   }
+
+  /** With unsaved changes the admin decides first. The draft is never deleted silently. */
+  function chooseRole(next: string) {
+    if (saving || next === role) return;
+    if (changes.size > 0) setPendingRole(next);
+    else openRole(next);
+  }
+
+  const shownOutcome = outcome && outcome.role === role ? outcome : undefined;
 
   return (
     <AdminResource state={roles.state} retry={roles.refresh}>
-      {(list) => (
+      {() => (
         <div className="module-stack">
-          <label htmlFor={`${id}-role`}>{copy.role}</label>
+          <label htmlFor={`${id}-role`}>{m('modules.common.role')}</label>
           <Select<string>
             id={`${id}-role`}
             value={role ?? null}
             onChange={chooseRole}
-            options={list.map((entry) => ({ value: entry.name, label: entry.name }))}
+            disabled={saving}
+            options={roleOptions}
           />
-          {role && readOnly && <p>{copy.standardRole}</p>}
+          {role && readOnly && <p>{m('modules.common.standardRole')}</p>}
           {role && (
             <AdminResource state={matrix.state} retry={matrix.refresh}>
               {() => (
@@ -229,35 +272,43 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                     <Alert
                       role="status"
                       type="info"
-                      message={fill(copy.doctypeClosed, { doctypes: closedAdded.join(', ') })}
+                      message={m('modules.common.doctypeClosed', {
+                        doctypes: closedAdded.map((name) => names.doctype(name)).join(', '),
+                      })}
                     />
                   )}
                   {missingAdded.length > 0 && (
                     <Alert
                       role="status"
                       type="info"
-                      message={fill(copy.doctypeMissing, { doctypes: missingAdded.join(', ') })}
+                      message={m('modules.common.doctypeMissing', {
+                        doctypes: missingAdded.map((name) => names.doctype(name)).join(', '),
+                      })}
                     />
                   )}
-                  {rows.length === 0 && <p>{copy.matrixNoDoctypes}</p>}
-                  {scrolls && <p>{copy.matrixScrolls}</p>}
+                  {rows.length === 0 && <p>{m('modules.matrix.noDoctypes')}</p>}
+                  {scrolls && <p>{m('modules.matrix.scrolls')}</p>}
                   <div
                     ref={scroller}
                     className="module-scroll"
                     data-scroll-x
                     role="region"
                     tabIndex={0}
-                    aria-label={fill(copy.matrixLabel, { role })}
+                    aria-label={m('modules.matrix.label', {
+                      role:
+                        roleOptions.find((option) => option.value === role)?.label ??
+                        names.role(role),
+                    })}
                     onKeyDown={scrollByKeyboard}
                   >
                     <table className="module-table admin-matrix-table">
                       <thead>
                         <tr>
-                          <th scope="col">{copy.doctype}</th>
-                          <th scope="col">{copy.permlevel}</th>
+                          <th scope="col">{m('modules.common.doctype')}</th>
+                          <th scope="col">{m('modules.common.permlevel')}</th>
                           {RIGHTS.map((right) => (
                             <th scope="col" key={right}>
-                              {copy[right]}
+                              {m(`modules.common.${right}`)}
                             </th>
                           ))}
                         </tr>
@@ -265,21 +316,23 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                       <tbody>
                         {rows.map((row) => (
                           <tr key={`${row.doctype}|${row.permlevel}`}>
-                            <th scope="row">{row.doctype}</th>
+                            <th scope="row">{names.doctype(row.doctype)}</th>
                             <td>{row.permlevel}</td>
                             {RIGHTS.map((right) =>
                               row.permlevel > 0 && !LEVEL_RIGHTS.includes(right) ? (
                                 <td key={right}>
                                   <span aria-hidden="true">—</span>
-                                  <span className="admin-hidden">{copy.rightMissing}</span>
+                                  <span className="admin-hidden">
+                                    {m('modules.common.rightMissing')}
+                                  </span>
                                 </td>
                               ) : (
                                 <td key={right}>
                                   <Checkbox
-                                    aria-label={fill(copy.rowLabel, {
-                                      doctype: row.doctype,
+                                    aria-label={m('modules.common.rowLabel', {
+                                      doctype: names.doctype(row.doctype),
                                       level: row.permlevel,
-                                      right: copy[right],
+                                      right: m(`modules.common.${right}`),
                                     })}
                                     checked={value(row, right)}
                                     disabled={readOnly || saving}
@@ -298,7 +351,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                       className="admin-inline"
                       onSubmit={(event) => {
                         event.preventDefault();
-                        const doctype = draftDoctype.trim();
+                        const doctype = names.find(draftDoctype);
                         if (doctype && !doctypes.includes(doctype))
                           setDoctypes([...doctypes, doctype]);
                         if (STARTING_DOCTYPES.includes(doctype) && !askedStarting.includes(doctype))
@@ -307,7 +360,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                       }}
                     >
                       <div className="module-stack">
-                        <label htmlFor={`${id}-doctype`}>{copy.addDoctype}</label>
+                        <label htmlFor={`${id}-doctype`}>{m('modules.common.addDoctype')}</label>
                         <Input
                           id={`${id}-doctype`}
                           maxLength={140}
@@ -316,7 +369,7 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
                         />
                       </div>
                       <Button htmlType="submit" disabled={!draftDoctype.trim()}>
-                        {copy.added}
+                        {m('modules.common.added')}
                       </Button>
                     </form>
                   )}
@@ -324,61 +377,95 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
               )}
             </AdminResource>
           )}
-          {outcome?.saved && <Alert role="status" type="success" message={copy.saved} />}
-          {outcome && outcome.failed.length > 0 && (
+          {role && shownOutcome?.saved && (
+            <Alert
+              role="status"
+              type="success"
+              message={m('modules.matrix.saved', { role: names.role(role) })}
+            />
+          )}
+          {role && shownOutcome && shownOutcome.failed.length > 0 && (
             <Alert
               role="alert"
               type="error"
-              message={copy.uncertain}
+              message={m('modules.matrix.failed', { role: names.role(role) })}
               description={
                 <ul>
-                  {outcome.failed.map((line) => (
+                  {shownOutcome.failed.map((line) => (
                     <li key={line}>{line}</li>
                   ))}
                 </ul>
               }
             />
           )}
-          {changes.size > 0 && (
+          {role && changes.size > 0 && (
             <div className="admin-bar">
-              <p>{fill(copy.changesCount, { n: changes.size })}</p>
+              <p>{m('modules.common.changesCount', { n: changes.size })}</p>
               <div className="module-actions">
-                <Button onClick={() => setChanges(new Map())}>{copy.discard}</Button>
-                <Button type="primary" onClick={() => setReviewing(true)}>
-                  {copy.save}
+                <Button disabled={saving} onClick={() => setChanges(new Map())}>
+                  {m('modules.matrix.discardDraft', { role: names.role(role) })}
+                </Button>
+                <Button type="primary" disabled={saving} onClick={() => setReviewing(true)}>
+                  {m('modules.common.save')}
                 </Button>
               </div>
             </div>
           )}
-          <Modal
-            open={reviewing}
-            title={copy.reviewChanges}
-            onCancel={() => setReviewing(false)}
-            footer={[
-              <Button key="cancel" onClick={() => setReviewing(false)}>
-                {copy.discard}
-              </Button>,
-              <Button key="save" type="primary" loading={saving} onClick={() => void save()}>
-                {copy.saveChanges}
-              </Button>,
-            ]}
-          >
-            <ul>
-              {changeList.map((change) => (
-                <li key={keyOf(change.doctype, change.level, change.right)}>
-                  {fill(copy.changeLine, {
-                    doctype:
-                      change.level > 0
-                        ? `${change.doctype} (${copy.permlevel} ${change.level})`
-                        : change.doctype,
-                    right: copy[change.right],
-                    before: change.after ? copy.off : copy.on,
-                    after: change.after ? copy.on : copy.off,
-                  })}
-                </li>
-              ))}
-            </ul>
-          </Modal>
+          {role && pendingRole && (
+            <ActionDialog
+              open
+              title={m('modules.matrix.switchTitle', { role: names.role(role) })}
+              onCancel={() => setPendingRole(undefined)}
+              cancelLabel={m('modules.matrix.stayOnRole', { role: names.role(role) })}
+              confirmLabel={m('modules.matrix.discardAndSwitch', { role: names.role(pendingRole) })}
+              danger
+              onConfirm={() => openRole(pendingRole)}
+            >
+              <p>
+                {m('modules.matrix.switchBody', {
+                  role: names.role(role),
+                  n: changes.size,
+                  next: names.role(pendingRole),
+                })}
+              </p>
+            </ActionDialog>
+          )}
+          {reviewing && (
+            <ActionDialog
+              open
+              title={m('modules.common.reviewChanges')}
+              // While the request waits, the review stays open so its result has a place.
+              onCancel={() => {
+                if (!saving) setReviewing(false);
+              }}
+              cancelLabel={m('modules.common.keepEditing')}
+              confirmLabel={m('modules.common.saveChanges')}
+              loading={saving}
+              onConfirm={() => void save()}
+            >
+              {role && saving && (
+                <p role="status">{m('modules.matrix.saving', { role: names.role(role) })}</p>
+              )}
+              <ul>
+                {changeList.map((change) => (
+                  <li key={keyOf(change.doctype, change.level, change.right)}>
+                    {m('modules.common.changeLine', {
+                      doctype:
+                        change.level > 0
+                          ? m('modules.matrix.doctypeLevel', {
+                              doctype: names.doctype(change.doctype),
+                              level: change.level,
+                            })
+                          : names.doctype(change.doctype),
+                      right: m(`modules.common.${change.right}`),
+                      before: change.after ? m('modules.common.off') : m('modules.common.on'),
+                      after: change.after ? m('modules.common.on') : m('modules.common.off'),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </ActionDialog>
+          )}
         </div>
       )}
     </AdminResource>
@@ -388,8 +475,8 @@ export function RoleMatrix({ admin }: { admin: AdminClient }) {
 /** Role section. If there is no endpoint, it shows "This service is not connected yet." */
 export default function RolesSection() {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const admin = env?.client?.admin;
-  if (!admin) return <Alert type="info" message={copy.unavailable} />;
+  if (!admin) return <Alert type="info" message={m('modules.common.unavailable')} />;
   return <RoleMatrix admin={admin} />;
 }

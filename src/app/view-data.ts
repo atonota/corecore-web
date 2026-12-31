@@ -6,53 +6,78 @@ import type {
   ShellAccount,
   ShellHelpAnswer,
   ShellSearchHit,
-  ShellSidebar,
   ShellViewData,
   ShellWorkspaceData,
 } from '@/shell/view-data';
+import { readProducts } from '@/shell/products';
+import type { DensityProfile } from '@/design/density';
 import type { CollectionSource } from '@/views/collection/source';
-import { capitalizeCode, foldCode } from './locale/code';
+import { buildBillingLiveConfig, type BillingLiveConfig } from '@/modules/billing/live-config';
+import { isOperator } from '@/modules/operator/model';
+import { codeSlug } from './locale/code';
 
-import { readBootLocale, type MeasurementSystem } from './locale/market';
+import { resolveCountryCode, type ServerNameOrder } from './locale/person-name';
+import type { PhoneDisplayStyle } from './locale/phone';
+import type { CountryRules } from './locale/country-formats';
+import { profilePreferences, type FormatPreferences } from './locale/preferences';
+import { readBootLocale, type MeasurementSystem, type TrendColors } from './locale/market';
 import { openLanguageCodes } from './locale/language';
+import { readBootBranding, type TenantBranding } from './tenant-branding';
+import { readBootTerms, type TenantTerms } from './locale/messages';
+import { recordCatalogError } from './locale/messages/remote-catalog';
+import { doctypeFromSlug, moduleSlug, toShellSidebars } from './sidebar-menu';
+
+export { doctypeFromSlug, moduleSlug };
 
 // This file is in the initial-load chunk. The collection source and definition builder must not be in the initial load.
 // The chain is fetched via `import()` only when the list route makes its first request (orchestrator addendum: initial load).
 // The record adapter is likewise fetched only with the record route (`RecordRoute` lazy chunk).
 const loadCollectionSource = () => import('@/views/collection/source');
 
-/**
- * Converts a URL segment to a Frappe DocType name.
- * Example: `sales-invoice` -> `Sales Invoice`.
- */
-export function doctypeFromSlug(slug: string): string {
-  return decodeURIComponent(slug)
-    .split(/[-\s]+/)
-    .filter(Boolean)
-    .map(capitalizeCode)
-    .join(' ');
-}
-
 type Bootstrap = Awaited<ReturnType<ApiClient['getBootstrap']>>;
-type BootstrapSidebar = Bootstrap['sidebars'][number];
+/**
+ * The generated types do not carry the optional `environment` field yet. Old servers do not send it.
+ * A name that the panel does not know stays undefined. So the shell does not call that site live.
+ */
+const isTestSite = (bootstrap: Bootstrap): boolean | undefined => {
+  const { environment = 'live' } = bootstrap as { environment?: unknown };
+  return environment === 'test' ? true : environment === 'live' ? false : undefined;
+};
 
 /**
- * Converts a module name to a URL segment. Example: `Selling` -> `selling`, `Site Plan` -> `site-plan`.
- * The menu group and record link use the same conversion, so the URL matches the group in the menu.
+ * Display names of the record types that the menu does not show, in the profile language.
+ * The generated types do not carry the optional `doctype_names` field yet. Old servers do not send it.
+ * The server leaves out every type of `sidebars`. The menu drops some of these links, for example a
+ * hidden one. Their names are read here, so no type loses its name.
  */
-export function moduleSlug(name: string): string {
-  // Locale-independent lowercasing (G-132): the Turkish rule would turn the leading `I` of `Integrations` into a dotless i (U+0131).
-  // `foldCode` is locale-independent. The URL segment does not vary with the user's language.
-  return foldCode(name).split(/\s+/).filter(Boolean).join('-');
+function readTypeNames(bootstrap: Bootstrap): Record<string, string> {
+  const links = (bootstrap.sidebars ?? []).flatMap((s) => s.data.items ?? []);
+  const { doctype_names: sent } = bootstrap as { doctype_names?: unknown };
+  return validNames([
+    ...links.map((l) => [l.link_type === 'DocType' ? l.link_to?.trim() : '', l.label] as const),
+    ...entriesOf(sent),
+  ]);
 }
+
+/** Display names of the roles (`role_names`). Old servers do not send the field. */
+const readRoleNames = (bootstrap: Bootstrap): Record<string, string> =>
+  validNames(entriesOf((bootstrap as { role_names?: unknown }).role_names));
+
+const entriesOf = (sent: unknown): [string, unknown][] =>
+  sent && typeof sent === 'object' && !Array.isArray(sent) ? Object.entries(sent) : [];
+
+const validNames = (rows: readonly (readonly [unknown, unknown])[]): Record<string, string> =>
+  Object.fromEntries(
+    rows.flatMap(([raw, name]) => (text(raw) && text(name) ? [[raw, name.trim()] as const] : [])),
+  );
 
 /**
  * Converts a DocType name to a URL segment. Non-ASCII letters are kept. Example: `Exemple Été` -> `exemple-été`.
  * Returns `undefined` if the segment cannot be converted back to the same name; no link is rendered then.
  */
 export function slugFromDoctype(doctype: string): string | undefined {
-  // `foldCode` is locale-independent. The URL segment does not vary with the user's language (G-132).
-  const slug = foldCode(doctype).split(/\s+/).filter(Boolean).join('-');
+  // `codeSlug` is locale-independent. The URL segment does not vary with the user's language (G-132).
+  const slug = codeSlug(doctype);
   return slug !== '' && doctypeFromSlug(slug) === doctype ? slug : undefined;
 }
 
@@ -91,30 +116,16 @@ function toSearchRows(body: unknown): SearchRow[] {
   });
 }
 
-const truthy = (v: number | boolean | null | undefined) => v === true || v === 1;
-
-/**
- * Converts the sidebar rows in the bootstrap data into menu groups.
- * Only DocType links are taken; the list route opens only those. Hidden rows are skipped.
- * A type that cannot be converted back from the URL to the same name is skipped; its link would open another type.
- */
-function toShellSidebar(sidebar: BootstrapSidebar): ShellSidebar | null {
-  const data = sidebar.data;
-  const links = (data.items ?? []).flatMap((item) => {
-    const doctype = item.link_to?.trim();
-    if (item.link_type !== 'DocType' || !doctype || truthy(item.hidden)) return [];
-    if (doctypeFromSlug(encodeURIComponent(doctype)) !== doctype) return [];
-    return [{ label: item.label?.trim() || doctype, doctype }];
-  });
-  const module = moduleSlug(data.module ?? sidebar.name);
-  if (links.length === 0 || !module) return null;
-  return { id: sidebar.name, label: data.label?.trim() || sidebar.name, module, links };
-}
-
 /** The reseller's list of linked customers. The endpoint returns 200 only for reseller roles (G-169, G-170). */
 const RESELLER_PROBE_PATH = '/api/method/platform_core.api.reseller.list_customers';
 
+/** Module action endpoint. `suite_modules` lists the open products for users with the product role. */
+const MODULE_CALL_PATH = '/api/method/platform_core.api.app_modules.call';
+const MANIFEST_PATH = '/api/method/platform_core.api.app_modules.get_manifest';
+const LIST_PRODUCTS = { module: 'suite_modules', action: 'list_products', params: {} };
+
 // The record view is fetched in its own chunk; it loads only when the record route opens.
+const NewRecord = lazy(() => import('./NewRecord'));
 const RecordRoute = lazy(() => import('./RecordRoute'));
 
 /**
@@ -144,16 +155,30 @@ function isRefusal(error: unknown): boolean {
 export function createShellViewData(
   api: Pick<
     ApiClient,
+    | 'callMcp'
     | 'getDocType'
     | 'listDocuments'
     | 'requestDocument'
     | 'getBootstrap'
     | 'getFieldHelp'
     | 'getComponentHelp'
+    | 'reportTranslation'
   >,
+  /** Origin of the tenant site. It scopes the shared schema cache (G-63). */
+  tenant?: string,
+  /** Live invoice setting (CW-P34). The default reads the build's environment. */
+  options: { billing?: BillingLiveConfig | undefined } = {
+    billing: buildBillingLiveConfig(),
+  },
+  /** Gets the site kind from every menu reply. So a late or repeated reply corrects the label. */
+  onTestSite?: (testSite: boolean | undefined) => void,
 ): ShellViewData {
+  const billing = options.billing;
+  // CW-P37: the menu's boot request in flight. The operator check reuses it, so a refresh still
+  // sends one boot request for the menu and the operator role together.
+  let menuBoot: Promise<Bootstrap> | undefined;
   function Record(address: RecordAddress) {
-    return createElement(RecordRoute, { ...address, api });
+    return createElement(RecordRoute, { ...address, api, tenant });
   }
   // The shared wiring from the `views-collection` work forwards list requests to the server.
   // The wiring is set up once, on the first request.
@@ -171,14 +196,49 @@ export function createShellViewData(
   };
   return {
     collection: {
+      creation: {
+        async allowed(doctype, signal) {
+          // A read-only schema tool runs as the session owner, without a model or a proposal.
+          const reply = await api.callMcp(
+            {
+              jsonrpc: '2.0',
+              id: 1,
+              method: 'tools/call',
+              params: { name: 'plt_get_doctype_schema', arguments: { doctype } },
+            },
+            { signal },
+          );
+          if (reply.status !== 'ok' || reply.response.error || reply.response.id !== 1)
+            return false;
+          const result = reply.response.result;
+          const schema = result?.['structuredContent'] as
+            | {
+                doctype?: unknown;
+                permissions?: { read?: unknown; create?: unknown };
+              }
+            | undefined;
+          return (
+            !result?.['isError'] &&
+            schema?.doctype === doctype &&
+            schema.permissions?.read === true &&
+            schema.permissions.create === true
+          );
+        },
+        Form: (address) => createElement(NewRecord, { ...address, api }),
+      },
       async loadDefinition({ doctype }, signal) {
         const [result, module] = await Promise.all([
           api.getDocType(doctypeFromSlug(doctype), undefined, { signal }),
           loadCollectionSource(),
         ]);
         if (result.status !== 'fresh') throw new Error('DocType bilgisi alınamadı.');
-        // The list title is the DocType's display name. The contract has no separate display name; the name is it.
+        // The contract has no display name. The list route shows it (`useDisplayNames`).
         return module.createDefinition(result.meta, { label: result.meta.schema.name });
+      },
+      // Saved views come from the server per user (G-70). The parser is in the list chunk.
+      async loadSavedViews(doctype, signal) {
+        const module = await loadCollectionSource();
+        return module.loadSavedViews(api, doctype, signal);
       },
       source,
       title: ({ doctype }) => doctypeFromSlug(doctype),
@@ -186,18 +246,18 @@ export function createShellViewData(
     navigation: {
       // The menu never shows made-up groups: with no data or a refused request the list is empty.
       // Any other failure is rejected instead, so the shell can keep the menu it already has.
-      async loadSidebars(signal) {
+      async loadSidebars(signal, onTypeNames) {
         try {
-          const bootstrap = await api.getBootstrap({ signal });
-          // G-94: a sidebar owned by an app that is not installed does not enter the menu.
-          // A sidebar without an app name, or a response without an app list, is not filtered.
-          const installed = new Set(bootstrap.installed_apps ?? []);
-          return (bootstrap.sidebars ?? [])
-            .filter((s) => !s.data.app || installed.size === 0 || installed.has(s.data.app))
-            .flatMap((s) => toShellSidebar(s) ?? []);
+          const boot = api.getBootstrap({ signal });
+          menuBoot = boot;
+          const bootstrap = await boot;
+          onTestSite?.(isTestSite(bootstrap));
+          onTypeNames?.(readTypeNames(bootstrap), readRoleNames(bootstrap));
+          return toShellSidebars(bootstrap.sidebars ?? [], bootstrap.installed_apps ?? []);
         } catch (error) {
-          if (isRefusal(error)) return [];
-          throw error;
+          if (!isRefusal(error)) throw error;
+          onTypeNames?.(null);
+          return [];
         }
       },
       // The definition endpoint returns 403 for a type without read permission (`platform_core.shell.metadata`).
@@ -227,6 +287,66 @@ export function createShellViewData(
         });
         if (response.ok) return 'reseller';
         if (response.error.kind === 'forbidden' && response.error.status === 403) return 'tenant';
+        throw response.error;
+      },
+      // CW-P37: operator mode opens only for the operator role in the boot data. A truncated boot
+      // response has no roles, so the mode stays closed. No operator endpoint is called here.
+      async loadOperatorAccess(signal) {
+        const shared = menuBoot;
+        if (shared) {
+          try {
+            return isOperator((await shared).user.roles);
+          } catch (error) {
+            // The menu request may be cancelled by a menu refresh. Then this check asks on its own.
+            if (signal.aborted) throw error;
+          }
+        }
+        return isOperator((await api.getBootstrap({ signal })).user.roles);
+      },
+      // CW-P34: Press gives the billing permission. Without the live setting nothing is asked.
+      ...(billing
+        ? {
+            loadBillingAccess: (signal: AbortSignal) =>
+              import('@/modules/billing/invoice-client').then((m) =>
+                m.createInvoiceClient(billing).hasBillingAccess({ signal }),
+              ),
+          }
+        : {}),
+      // CW-P80: module screens of the versioned manifest (CC-P404). The parser stays in its own chunk.
+      async loadModuleScreens(signal) {
+        const response = await api.requestDocument({
+          method: 'GET',
+          path: MANIFEST_PATH,
+          query: { version: '1' },
+          signal,
+        });
+        if (!response.ok) {
+          if (isRefusal(response.error)) return [];
+          throw response.error;
+        }
+        const { parseManifest, isVersionedScreen } = await import('@/modules/app-modules/model');
+        let manifest;
+        try {
+          manifest = parseManifest((response.body as { message?: unknown } | null)?.message);
+        } catch {
+          throw new ApiError({ kind: 'invalid_response', status: response.status });
+        }
+        return manifest.apps.flatMap(({ name, screens }) =>
+          screens.filter(isVersionedScreen).map(({ permission: _, ...s }) => ({ app: name, ...s })),
+        );
+      },
+      // A site without the module answers with 403. That is an answer: the menu has no products.
+      async loadProducts(signal) {
+        const response = await api.requestDocument({
+          method: 'POST',
+          path: MODULE_CALL_PATH,
+          body: LIST_PRODUCTS,
+          signal,
+        });
+        if (response.ok) {
+          return readProducts((response.body as { message?: unknown } | null)?.message);
+        }
+        if (isRefusal(response.error)) return [];
         throw response.error;
       },
     },
@@ -309,6 +429,10 @@ export function createShellViewData(
         const reply = await api.getComponentHelp(componentId, { signal });
         return reply ? toHelpAnswer(reply) : null;
       },
+      // CW-P20, CC-P312: `report_translation` of the help contract. Any signed-in user may call it.
+      async reportTranslation(report, signal) {
+        return { created: (await api.reportTranslation(report, { signal })).created };
+      },
     },
   };
 }
@@ -358,14 +482,40 @@ export async function saveUserLanguage(
 export interface UserLocale {
   /** Raw language. The language context resolves it. */
   language: string;
+  /** Display settings for this session, independent of catalogue selection. */
+  preferences?: FormatPreferences;
+  /** Language of the user's record text. */
+  contentLanguage?: string;
   profileLanguageCode: string;
   languageCodes: readonly string[];
   time_zone: string;
   currency: string | null;
-  /** Region from the `locale` field. Absent on old servers. */
+  /** Region subtag of the UI language from the `locale` field. Absent on old servers. */
   region?: string;
+  /** ISO 3166-1 alpha-2 country of the user or company. Never derived from the UI language. */
+  country_code: string | null;
   /** Measurement system from the `locale` field. Absent on old servers. */
   measurement_system?: MeasurementSystem;
+  /** Person name order from the `locale` field. Absent on old servers. */
+  name_order?: ServerNameOrder;
+  /** Phone display style from the `locale` field. Absent on old servers. */
+  phone_format?: PhoneDisplayStyle | 'local';
+  /** Tenant branding from the `branding` field (G-63, G-67). */
+  branding: TenantBranding;
+  /** Colours of a rise and a fall from the `locale` field (CC-P275). Absent on old servers. */
+  trend_colors?: TrendColors;
+  /** Tenant terminology overrides from the `terms` field (CC-P304). Absent on old servers. */
+  terms?: TenantTerms | null;
+  /** Screen density suggestion from the `locale` field (CC-P275). Absent on old servers. */
+  density_hint?: DensityProfile;
+  /** Formats of the user's country. Absent if the server sends neither `formats` nor a region. */
+  country?: CountryRules;
+  /** The server calls this site a trial site (`environment: "test"`). */
+  testSite: boolean | undefined;
+  /** The server has the message catalogue endpoint. Without this flag the panel does not ask for it. */
+  messageCatalog: boolean;
+  /** The server takes missing key counts (CC-P317, `missing_key_report`). Without it none are sent. */
+  missingKeyReport: boolean;
 }
 
 /**
@@ -380,17 +530,62 @@ export async function loadUserLocale(
   try {
     const bootstrap = await api.getBootstrap(signal ? { signal } : {});
     if (bootstrap.user.name === user) {
-      // The `locale` field is new (AJA-1766). The generated types do not carry it yet; it is read with checks.
       // Each new value wins over its old field. A missing value falls back to the old field.
-      const locale = readBootLocale((bootstrap as { locale?: unknown }).locale);
+      const raw = bootstrap.locale;
+      const locale = readBootLocale(raw);
+      // Phone and person name rules follow the user's, then the company's country, then the
+      // billing country. They never follow the UI language (`locale.region`).
+      const { user, company } = bootstrap as unknown as Record<string, Record<string, unknown>>;
+      const sent = (raw ?? {}) as Record<string, unknown>;
+      const countryCode =
+        [
+          user?.['country'],
+          user?.['country_code'],
+          sent['user_country'],
+          company?.['country'],
+          company?.['country_code'],
+          sent['company_country'],
+          sent['billing_country'],
+        ]
+          .map(resolveCountryCode)
+          .find(Boolean) ?? null;
+      const tag = locale.language_tag ?? bootstrap.user.language;
+      const preferences = profilePreferences(tag, raw?.formatting_preferences);
+      const hasPreferences = Object.keys(preferences).length > 0;
+      // The first page does not download the country's code. If it does not arrive, the UI language decides.
+      const country =
+        raw?.formats || locale.region || hasPreferences
+          ? await import('./locale/country-formats').then(
+              ({ readCountry }) => readCountry(raw?.formats, locale.region, preferences),
+              () => undefined,
+            )
+          : undefined;
+      const branding = readBootBranding((bootstrap as { branding?: unknown }).branding);
+      const terms = readBootTerms(bootstrap, (reason) =>
+        recordCatalogError({ locale: bootstrap.user.language || 'unknown', reason }),
+      );
       return {
-        language: locale.language_tag ?? bootstrap.user.language,
+        language: tag.replace(/-u-.*/i, ''),
+        ...(hasPreferences && { preferences }),
+        ...(typeof raw?.content_language === 'string' && { contentLanguage: raw.content_language }),
         profileLanguageCode: bootstrap.user.language,
         languageCodes: openLanguageCodes(bootstrap),
         time_zone: locale.time_zone ?? bootstrap.formatting.time_zone,
         currency: locale.transaction_currency ?? bootstrap.formatting.currency,
         ...(locale.region ? { region: locale.region } : {}),
+        country_code: countryCode,
         ...(locale.measurement_system ? { measurement_system: locale.measurement_system } : {}),
+        ...(locale.name_order ? { name_order: locale.name_order } : {}),
+        ...(locale.phone_format ? { phone_format: locale.phone_format } : {}),
+        branding,
+        ...(locale.trend_colors ? { trend_colors: locale.trend_colors } : {}),
+        terms,
+        ...(locale.density_hint ? { density_hint: locale.density_hint } : {}),
+        ...(country ? { country } : {}),
+        testSite: isTestSite(bootstrap),
+        messageCatalog: (bootstrap as { message_catalog?: unknown }).message_catalog === true,
+        missingKeyReport:
+          (bootstrap as { missing_key_report?: unknown }).missing_key_report === true,
       };
     }
   } catch {

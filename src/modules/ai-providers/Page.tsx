@@ -11,7 +11,7 @@ import type {
 } from '@/api/provider-client';
 import { useModule } from '../context';
 import { useRead, type Resource } from '../data';
-import { useCopy } from '../messages';
+import { useMessage } from '@/app/locale';
 import type { AiConnectionListing } from '../runtime';
 import { DateValue, ModuleFrame, ResourceView, Section } from '../shared';
 import { useProviderCopy } from './messages';
@@ -90,12 +90,14 @@ function CheckButton({
 /** Plain message for a check result. A quota note sits next to "Connected". */
 function CheckResult({ state }: { state: CheckState | undefined }) {
   const p = useProviderCopy();
-  const copy = useCopy();
+  const m = useMessage();
   if (!state || state.phase === 'pending') return null;
   let body: ReactNode;
   if (state.phase === 'error') {
     const message =
-      state.key === 'tooFrequent' || state.key === 'checkFailed' ? p[state.key] : copy[state.key];
+      state.key === 'tooFrequent' || state.key === 'checkFailed'
+        ? p[state.key]
+        : m(`modules.common.${state.key}`);
     body = <Alert type="warning" message={message} />;
   } else if (state.status === 'connected') {
     body = <Alert type="success" message={p.connected} description={p.connectedNote} />;
@@ -173,11 +175,13 @@ interface FieldProps {
   field: ProviderFieldDefinition;
   value: string;
   invalid: boolean;
+  /** Locks the field while a save is pending. The value stays readable (not `disabled`). */
+  locked: boolean;
   onChange: (value: string) => void;
 }
 
 /** Renders one field by its defined type. A secret field is masked and not saved by the browser. */
-function SchemaField({ id, field, value, invalid, onChange }: FieldProps) {
+function SchemaField({ id, field, value, invalid, locked, onChange }: FieldProps) {
   const p = useProviderCopy();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -185,11 +189,14 @@ function SchemaField({ id, field, value, invalid, onChange }: FieldProps) {
     id,
     value,
     required: field.required,
+    readOnly: locked,
     ...(invalid ? { status: 'error' as const } : {}),
     'aria-invalid': invalid || undefined,
     'aria-describedby': invalid ? `${hintId} ${errorId}` : hintId,
     maxLength: 4096,
-    onChange: (event: { target: { value: string } }) => onChange(event.target.value),
+    onChange: (event: { target: { value: string } }) => {
+      if (!locked) onChange(event.target.value);
+    },
   };
   return (
     <div className="module-stack ai-provider-field">
@@ -221,10 +228,38 @@ function SchemaField({ id, field, value, invalid, onChange }: FieldProps) {
   );
 }
 
+/** Which connection, provider and account a save belongs to. No secret is kept here. */
+export interface SaveTarget {
+  connection: string;
+  provider: string;
+  account: string;
+}
+
+/** Names the connection, provider and account of one save request. */
+function SaveTargetFacts({ target }: { target: SaveTarget }) {
+  const p = useProviderCopy();
+  return (
+    <dl className="ai-provider-facts">
+      <div>
+        <dt>{p.connectionName}</dt>
+        <dd>{target.connection}</dd>
+      </div>
+      <div>
+        <dt>{p.providerColumn}</dt>
+        <dd>{target.provider}</dd>
+      </div>
+      <div>
+        <dt>{p.accountColumn}</dt>
+        <dd>{target.account}</dd>
+      </div>
+    </dl>
+  );
+}
+
 interface FormProps {
   catalog: ProviderCatalog;
   listing: Resource<AiConnectionListing>;
-  onSaved: (saved: SavedConnection, label: string) => void;
+  onSaved: (saved: SavedConnection, target: SaveTarget) => void;
   /** The result is unknown or there is a conflict. The page re-reads the connection list. */
   onUncertain: () => void;
 }
@@ -233,7 +268,7 @@ interface FormProps {
 function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
   const env = useModule();
   const p = useProviderCopy();
-  const copy = useCopy();
+  const m = useMessage();
   const id = useId();
   const [category, setCategory] = useState<string>();
   const [providerId, setProviderId] = useState<string>();
@@ -243,6 +278,10 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [invalid, setInvalid] = useState<ReadonlySet<string>>(new Set());
   const [saving, setSaving] = useState(false);
+  // Guards against a second submit before React re-renders with `saving`.
+  const inFlight = useRef(false);
+  // The save that is pending, or whose outcome the failure message describes.
+  const [target, setTarget] = useState<SaveTarget>();
   const [failure, setFailure] = useState<ReactNode>();
 
   const providers = catalog.providers.filter((item) => item.category === category);
@@ -252,8 +291,12 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
       ? accountsFor(provider.id, listing.data.accounts, listing.data.providers)
       : [];
   const isNew = account === NEW_ACCOUNT;
+  // While a save is pending the pickers stay readable but cannot open or change.
+  const lockSelect = saving ? { open: false } : {};
 
   const reset = (nextProvider: string | undefined) => {
+    if (saving) return;
+    setTarget(undefined);
     setProviderId(nextProvider);
     setAccount(NEW_ACCOUNT);
     setValues({});
@@ -276,43 +319,58 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
 
   async function submit() {
     const load = env?.client?.aiProviders;
-    if (!provider || !load || saving) return;
+    if (!provider || !load || inFlight.current) return;
     const missing = new Set<string>();
     for (const field of visibleCommon)
       if (field.required && commonValue(field.name).trim() === '') missing.add(field.name);
     for (const field of visibleFields)
       if (field.required && (values[field.name] ?? '').trim() === '') missing.add(field.name);
     setInvalid(missing);
+    setTarget(undefined);
     if (missing.size > 0) {
       setFailure(p.formInvalid);
       return;
     }
+    // The draft is frozen into this request. The fields stay locked until the answer.
+    const draft = { account, accountName, apiName, values };
+    const pending: SaveTarget = {
+      connection: apiName.trim(),
+      provider: provider.label,
+      account: isNew
+        ? accountName.trim()
+        : (accounts.find((item) => item.name === account)?.label ?? account),
+    };
+    inFlight.current = true;
     setSaving(true);
+    setTarget(pending);
     setFailure(undefined);
     let providers;
     try {
       providers = await load();
     } catch {
       // The request was never sent. The result is not unknown.
+      setTarget(undefined);
       setFailure(p.loadFailed);
+      inFlight.current = false;
       setSaving(false);
       return;
     }
     try {
       const saved = await providers.saveProviderConnection(
-        buildConnectionInput(provider, { account, accountName, apiName, values }),
+        buildConnectionInput(provider, draft),
         {},
       );
       // From this point on the secret is not kept in state.
       setValues({});
-      onSaved(saved, apiName.trim());
+      onSaved(saved, pending);
     } catch (error) {
       if (error instanceof ApiError && error.fields && error.fields.length > 0) {
         setInvalid(new Set(error.fields));
+        setTarget(undefined);
         setFailure(p.formInvalid);
       } else {
         const key = saveFailureKey(error);
-        setFailure(isSaveCopyKey(key) ? p[key] : copy[key]);
+        setFailure(isSaveCopyKey(key) ? p[key] : m(`modules.common.${key}`));
         // If the result is unknown, the record may have been written. The secret leaves the form.
         // The secret field is required. No second save request goes out until the admin re-enters
         // the secret.
@@ -320,6 +378,7 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
         if (key === 'saveUncertain' || key === 'saveConflict') onUncertain();
       }
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
@@ -339,7 +398,9 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
           id={`${id}-category`}
           value={category ?? null}
           placeholder={p.categoryPlaceholder}
+          {...lockSelect}
           onChange={(value) => {
+            if (saving) return;
             setCategory(value);
             reset(undefined);
           }}
@@ -353,6 +414,7 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
             id={`${id}-provider`}
             value={providerId ?? null}
             placeholder={p.providerPlaceholder}
+            {...lockSelect}
             onChange={reset}
             options={providers.map((item) => ({ value: item.id, label: item.label }))}
           />
@@ -366,6 +428,7 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
             <Select<string>
               id={`${id}-account`}
               value={account}
+              {...lockSelect}
               {...(invalid.has('account')
                 ? {
                     status: 'error' as const,
@@ -374,6 +437,8 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
                   }
                 : {})}
               onChange={(value) => {
+                if (saving) return;
+                setTarget(undefined);
                 setAccount(value);
                 setInvalid(new Set());
               }}
@@ -396,6 +461,7 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
               field={field}
               value={commonValue(field.name)}
               invalid={invalid.has(field.name)}
+              locked={saving}
               onChange={(value) => setCommon(field.name, value)}
             />
           ))}
@@ -406,10 +472,29 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
               field={field}
               value={values[field.name] ?? ''}
               invalid={invalid.has(field.name) || invalid.has('fields')}
+              locked={saving}
               onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))}
             />
           ))}
-          {failure && <Alert role="alert" type="error" message={failure} />}
+          {saving && target && (
+            <div role="status" aria-label={p.saveStatusLabel}>
+              {/* The wrapper is the live region; the inner alert must not announce twice. */}
+              <Alert
+                role="none"
+                type="info"
+                message={p.savingNote}
+                description={<SaveTargetFacts target={target} />}
+              />
+            </div>
+          )}
+          {failure && (
+            <Alert
+              role="alert"
+              type="error"
+              message={failure}
+              {...(target ? { description: <SaveTargetFacts target={target} /> } : {})}
+            />
+          )}
           <div className="module-actions">
             <Button htmlType="submit" type="primary" loading={saving} aria-busy={saving}>
               {saving ? p.saving : p.save}
@@ -423,12 +508,12 @@ function ConnectionForm({ catalog, listing, onSaved, onUncertain }: FormProps) {
 
 /** Summary of the saved connection. The secret is not here. "Test connection" is a later step. */
 export function SavedPanel({
-  label,
+  target,
   state,
   onCheck,
   canCheck,
 }: {
-  label: string;
+  target: SaveTarget;
   state: CheckState | undefined;
   onCheck: () => void;
   canCheck: boolean;
@@ -444,7 +529,16 @@ export function SavedPanel({
   }, []);
   return (
     <div className="module-stack" ref={panel} tabIndex={-1}>
-      <Alert type="info" message={p.saved} description={label} />
+      <div role="status" aria-label={p.saveResultLabel}>
+        <Alert
+          role="none"
+          type="success"
+          message={p.saved}
+          description={<SaveTargetFacts target={target} />}
+        />
+      </div>
+      {/* The check is a separate step with its own message. */}
+      {!state && <p>{p.notCheckedYet}</p>}
       {canCheck && (
         <div className="module-actions">
           <CheckButton state={state} onCheck={onCheck} marker />
@@ -478,8 +572,10 @@ export default function AiProvidersPage() {
   const connections = useRead(load ? loadConnections : null, 'connections');
   const { checks, run, available } = useChecks();
   const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState<{ api: string; label: string }>();
+  const [saved, setSaved] = useState<{ api: string; target: SaveTarget }>();
   const [formKey, setFormKey] = useState(0);
+  // The form instance whose answers may still change the screen. Closing the form retires it.
+  const activeForm = useRef(0);
   // When the form closes, focus returns to the "API ekle" button (programmatic return focus).
   const returnFocus = useRef(false);
   const focusAdd = useCallback((node: HTMLButtonElement | null) => {
@@ -491,11 +587,14 @@ export default function AiProvidersPage() {
 
   const closeForm = () => {
     returnFocus.current = true;
+    activeForm.current += 1;
     setOpen(false);
     setSaved(undefined);
     setFormKey((value) => value + 1);
   };
 
+  // Captured at render: the form rendered now belongs to this generation.
+  const formOwner = activeForm.current;
   let adder: ReactNode;
   if (catalog.state.status === 'error' && catalog.state.error === 'forbidden') {
     adder = <Alert type="info" message={p.catalogForbidden} />;
@@ -513,7 +612,7 @@ export default function AiProvidersPage() {
             <Section title={p.formTitle}>
               {saved ? (
                 <SavedPanel
-                  label={saved.label}
+                  target={saved.target}
                   state={checks[saved.api]}
                   canCheck={available}
                   onCheck={() => void run(saved.api)}
@@ -523,9 +622,11 @@ export default function AiProvidersPage() {
                   key={formKey}
                   catalog={data}
                   listing={connections.state}
-                  onSaved={(result, label) => {
-                    setSaved({ api: result.api, label });
+                  onSaved={(result, target) => {
+                    // The list always shows the written record. A retired form's answer does not
+                    // replace the new draft or look like its success.
                     connections.refresh();
+                    if (formOwner === activeForm.current) setSaved({ api: result.api, target });
                   }}
                   onUncertain={connections.refresh}
                 />

@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 // AJA-3608: a 403 for a single record type does not fail the whole role matrix.
 // AJA-3762: a 404 for a type missing on the server does not fail the whole matrix either.
 // AJA-3947: a note appears when a starting type hidden by a 404 is added by hand.
@@ -47,9 +48,11 @@ function fakeAdmin(
 
 function renderMatrix(admin: AdminClient) {
   return render(
-    <ModuleProvider value={{ tenant: 'example-site', user: 'yonetici', mode: 'example' }}>
-      <RoleMatrix admin={admin} />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider value={{ tenant: 'example-site', user: 'yonetici', mode: 'example' }}>
+        <RoleMatrix admin={admin} />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
 }
 
@@ -80,7 +83,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     renderMatrix(fakeAdmin(new Set([CLOSED])));
     await chooseRole();
     const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
-    expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
+    expect(within(matrix).getByRole('rowheader', { name: 'Custom Field' })).toBeVisible();
     expect(within(matrix).queryByRole('rowheader', { name: CLOSED })).toBeNull();
     expect(screen.queryByText('Bu işlem için yetkiniz yok.')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -91,14 +94,12 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     renderMatrix(admin);
     await chooseRole();
     const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
-    fireEvent.click(
-      within(matrix).getByRole('checkbox', { name: 'Leave Application, düzey 0, Silme' }),
-    );
+    fireEvent.click(within(matrix).getByRole('checkbox', { name: 'Custom Field, düzey 0, Silme' }));
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Değişiklikleri kaydet' }));
-    expect(await screen.findByText('Değişiklikler kaydedildi.')).toBeVisible();
+    expect(await screen.findByText(`${ROLE} rolündeki değişiklikler kaydedildi.`)).toBeVisible();
     expect(admin.setRolePermission).toHaveBeenCalledWith(
-      { role: ROLE, doctype: 'Leave Application', permlevel: 0, permissions: { delete: true } },
+      { role: ROLE, doctype: 'Custom Field', permlevel: 0, permissions: { delete: true } },
       {},
     );
   });
@@ -135,7 +136,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     renderMatrix(fakeAdmin(new Set(), {}, new Set([CLOSED])));
     await chooseRole();
     const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
-    expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
+    expect(within(matrix).getByRole('rowheader', { name: 'Custom Field' })).toBeVisible();
     expect(within(matrix).queryByRole('rowheader', { name: CLOSED })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     // No note for a missing type from the starting list.
@@ -152,7 +153,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
     expect(await screen.findByText('Bu kayıt türü bulunamadı: Olmayan Tür.')).toBeVisible();
     const matrix = screen.getByRole('region', { name: `Rol matrisi: ${ROLE}` });
-    expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
+    expect(within(matrix).getByRole('rowheader', { name: 'Custom Field' })).toBeVisible();
     expect(within(matrix).queryByRole('rowheader', { name: 'Olmayan Tür' })).toBeNull();
   });
 
@@ -167,7 +168,7 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
     expect(await screen.findByText(`Bu kayıt türü bulunamadı: ${CLOSED}.`)).toBeVisible();
     expect(input.value).toBe('');
-    expect(within(matrix).getByRole('rowheader', { name: 'Leave Application' })).toBeVisible();
+    expect(within(matrix).getByRole('rowheader', { name: 'Custom Field' })).toBeVisible();
     expect(within(matrix).queryByRole('rowheader', { name: CLOSED })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     // When the same name is added a second time, the note is written once.
@@ -181,14 +182,14 @@ describe('role matrix and closed record types (AJA-3608)', () => {
     await chooseRole();
     const matrix = await screen.findByRole('region', { name: `Rol matrisi: ${ROLE}` });
     fireEvent.change(screen.getByLabelText('Kayıt türü ekle'), {
-      target: { value: 'Leave Application' },
+      target: { value: 'Custom Field' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Ekle' }));
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLInputElement>('Kayıt türü ekle').value).toBe(''),
     );
     expect(screen.queryByRole('status')).toBeNull();
-    expect(within(matrix).getAllByRole('rowheader', { name: 'Leave Application' })).toHaveLength(1);
+    expect(within(matrix).getAllByRole('rowheader', { name: 'Custom Field' })).toHaveLength(1);
   });
 
   it('adding a hidden starting type that is closed still shows no note (AJA-3947)', async () => {

@@ -1,6 +1,40 @@
 .bidi-demo {
   display: grid;
-  gap: var(--radius);
-  padding: var(--radius);
+  gap: var(--space-md);
+  padding: var(--space-md);
   min-inline-size: 0;
+  font-family: var(--font-ui);
+  font-size: var(--font-body);
+}
+
+.bidi-demo-section {
+  display: grid;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+}
+
+.bidi-demo-heading {
+  margin: 0;
+  font-size: var(--font-h3);
+  font-weight: var(--font-weight-lg);
+}
+
+.bidi-demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+}
+
+.bidi-demo-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-block-size: var(--control-h-md);
+  padding-inline: var(--space-sm);
+  border-radius: var(--r-control);
+  background: var(--color-bg-panel);
+  color: var(--color-text);
+  font-size: var(--font-min);
 }

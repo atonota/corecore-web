@@ -2,6 +2,7 @@
 // "Explain access" form of the "Administration" page. The mock server is in `src/mocks/admin.ts`.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
+import { searchAndChoose } from './pickers';
 import { MOCK_SCENARIO_KEY } from '../../mocks/scenarios';
 
 const PATH = '/administration';
@@ -60,7 +61,7 @@ test('the role matrix saves a change after a before and after review', async ({ 
   // AJA-3608: the fake server returns 403 for this type. Only this type is hidden and no warning appears.
   await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  const box = matrix.getByRole('checkbox', { name: 'Leave Application, düzey 0, Silme' });
+  const box = matrix.getByRole('checkbox', { name: 'Custom Field, düzey 0, Silme' });
   await expect(box).not.toBeChecked();
   await box.focus();
   await page.keyboard.press('Space');
@@ -73,7 +74,7 @@ test('the role matrix saves a change after a before and after review', async ({ 
   await save.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Leave Application, Silme: önce kapalı, sonra açık');
+  await expect(dialog).toContainText('Custom Field, Silme: önce kapalı, sonra açık');
   await waitForDialogFocus(page);
   // Escape closes the dialog and focus returns to the opening button. Nothing is sent.
   await page.keyboard.press('Escape');
@@ -86,7 +87,7 @@ test('the role matrix saves a change after a before and after review', async ({ 
   await expect(dialog).toBeVisible();
   await expect(dialog).not.toHaveClass(/ant-zoom-/);
   await page.getByRole('button', { name: 'Değişiklikleri kaydet' }).click();
-  await expect(page.getByText('Değişiklikler kaydedildi.')).toBeVisible();
+  await expect(page.getByText(`${ROLE} rolündeki değişiklikler kaydedildi.`)).toBeVisible();
   expect(writes).toEqual(['POST']);
   // The panel re-reads the matrix from the server. The server also keeps the change.
   await expect(box).toBeChecked();
@@ -99,7 +100,7 @@ test('a type that is not on the server does not break the matrix (AJA-3762)', as
   await page.getByRole('button', { name: 'Ekle', exact: true }).click();
   // The fake server returns 404 for this type. The matrix stays open and a short note appears.
   await expect(page.getByText('Bu kayıt türü bulunamadı: Olmayan Kayıt Türü.')).toBeVisible();
-  await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Custom Field' }).first()).toBeVisible();
   await expect(matrix.getByRole('rowheader', { name: 'Olmayan Kayıt Türü' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   const layout = await page.evaluate(() => ({
@@ -124,7 +125,7 @@ test('adding a hidden starting type that is not on the server shows a note (AJA-
   await page.getByRole('button', { name: 'Ekle', exact: true }).click();
   await expect(note).toBeVisible();
   await expect(page.getByLabel('Kayıt türü ekle', { exact: true })).toHaveValue('');
-  await expect(matrix.getByRole('rowheader', { name: 'Leave Application' }).first()).toBeVisible();
+  await expect(matrix.getByRole('rowheader', { name: 'Custom Field' }).first()).toBeVisible();
   await expect(matrix.getByRole('rowheader', { name: 'Reseller Customer Link' })).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   // The note stays inside the screen, its text is at least 14 px and the page does not overflow sideways.
@@ -179,7 +180,7 @@ test('the role matrix scrolls in its own box and the page does not', async ({ pa
     expect(Math.abs(left - boxLeft)).toBeLessThanOrEqual(1);
   }
   // A record type name is not broken mid-word.
-  const cell = matrix.getByRole('rowheader', { name: 'Leave Application' }).first();
+  const cell = matrix.getByRole('rowheader', { name: 'Custom Field' }).first();
   const lines = await cell.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -205,12 +206,13 @@ test('the account adds a user permission', async ({ page }) => {
   // (AJA-2778, AJA-4782). antd removes the motion classes when the motion ends.
   await expect(dialog).toBeVisible();
   await expect(dialog).not.toHaveClass(/ant-zoom-/);
-  await dialog.getByLabel('Kullanıcı', { exact: true }).fill('ornek.kisi@example.invalid');
-  await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Company');
-  await dialog.getByLabel('Değer', { exact: true }).fill('Örnek A.Ş.');
+  await searchAndChoose(page, 'Kullanıcı', 'Örnek Kişi', 'ornek.kisi@example.test');
+  // The sample server refuses the search on "Customer". The value field asks for the name.
+  await searchAndChoose(page, 'Kayıt türü', 'Customer', 'Customer');
+  await dialog.getByLabel('Değer', { exact: true }).fill('CUST-0001');
   await dialog.getByRole('button', { name: 'İzni kaydet' }).click();
   await expect(dialog).toBeHidden();
-  await expect(section.getByText('Company: Örnek A.Ş.')).toBeVisible();
+  await expect(section.getByText('Customer: CUST-0001')).toBeVisible();
 });
 
 test('a second copy of a user permission says the permission exists (AJA-3611)', async ({
@@ -224,9 +226,10 @@ test('a second copy of a user permission says the permission exists (AJA-3611)',
     // Wait for the opening motion to end before the click (AJA-4782).
     await expect(dialog).toBeVisible();
     await expect(dialog).not.toHaveClass(/ant-zoom-/);
-    await dialog.getByLabel('Kullanıcı', { exact: true }).fill('ornek.kisi@example.invalid');
-    await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Company');
-    await dialog.getByLabel('Değer', { exact: true }).fill('Örnek A.Ş.');
+    await searchAndChoose(page, 'Kullanıcı', 'Örnek Kişi', 'ornek.kisi@example.test');
+    // The sample server refuses the search on "Customer". The value field asks for the name.
+    await searchAndChoose(page, 'Kayıt türü', 'Customer', 'Customer');
+    await dialog.getByLabel('Değer', { exact: true }).fill('CUST-0001');
     await dialog.getByRole('button', { name: 'İzni kaydet' }).click();
     if (round === 1) await expect(dialog).toBeHidden();
   }
@@ -254,11 +257,13 @@ test('the account adds an access rule', async ({ page }) => {
   await expect(dialog).toBeVisible();
   await expect(dialog).not.toHaveClass(/ant-zoom-/);
   await dialog.getByLabel('Başlık', { exact: true }).fill('Satış ekibi izinleri');
-  await dialog.getByLabel('Kayıt türü', { exact: true }).fill('Leave Application');
+  await searchAndChoose(page, 'Kayıt türü', 'Custom', 'Custom Field');
   await chooseByKeyboard(page, 'Kuralın rolü', ROLE);
   await chooseByKeyboard(page, 'Kapsam', 'Ekibinin kayıtları');
   await dialog.getByRole('checkbox', { name: 'Okuma' }).check();
-  await expect(dialog.getByText('Önizleme henüz bağlı değil.')).toBeVisible();
+  await expect(dialog.getByRole('region', { name: 'Kaydetmeden önce özet' })).toContainText(
+    'Sınırlı: Ekibinin kayıtları',
+  );
   await dialog.getByRole('button', { name: 'Kuralı kaydet' }).click();
   await expect(dialog).toBeHidden();
   await expect(section.getByText('Satış ekibi izinleri')).toBeVisible();

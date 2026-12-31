@@ -18,7 +18,7 @@ test('identity stays readable with no page overflow', async ({ page }) => {
   const identity = page.getByRole('banner', { name: 'Kimlik şeridi' });
   await expect(identity).toContainText('Kiracı');
   await expect(identity).toContainText('Deneme');
-  await expect(identity).toContainText('KipSor');
+  await expect(identity).toContainText('KipAra');
   const measurements = await identity.evaluate((root) => ({
     sizes: Array.from(root.querySelectorAll('dt, dd')).map((element) =>
       parseFloat(getComputedStyle(element).fontSize),
@@ -28,7 +28,7 @@ test('identity stays readable with no page overflow', async ({ page }) => {
   expect(Math.min(...measurements.sizes)).toBeGreaterThanOrEqual(14);
   expect(measurements.overflow).toBeLessThanOrEqual(0);
   await expect(
-    page.getByRole('link', { name: 'İzin talepleri', includeHidden: true }),
+    page.locator('#shell-drawer').getByRole('link', { name: 'Genel ayarlar', includeHidden: true }),
   ).toBeAttached();
   await settle(page);
   expect((await new AxeBuilder({ page }).include('.shell').analyze()).violations).toEqual([]);
@@ -40,7 +40,7 @@ test('grouped navigation supports forward and reverse keyboard travel', async ({
   const menu = page.getByRole('button', { name: 'Menüyü aç' });
   if (await menu.isVisible()) await menu.click();
   const nav = page.getByRole('navigation', { name: 'Ana gezinme' });
-  for (const name of ['Bakmak ve onaylamak', 'İnsan kaynakları', 'Yönetim']) {
+  for (const name of ['Bakmak ve onaylamak', 'Yönetim']) {
     await expect(nav.getByRole('heading', { name })).toBeVisible();
   }
   const links = nav.getByRole('link');
@@ -105,11 +105,11 @@ test('identity survives resizing and enlarged text without losing the command mo
 }, info) => {
   test.skip(!info.project.name.endsWith('desktop'), 'one transition journey per browser engine');
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto('/src/shell/identity/harness/?tenant=long');
+  await page.goto('/src/shell/identity/harness/?tenant=long&search=on');
   await page.getByRole('button', { name: 'Menüyü aç' }).click();
   await page
     .locator('.shell-cmd .ant-segmented-item-label')
-    .getByText('Ara', { exact: true })
+    .getByText('Soru', { exact: true })
     .click();
   await page.keyboard.press('Escape');
   const identity = page.getByRole('banner', { name: 'Kimlik şeridi' });
@@ -123,7 +123,7 @@ test('identity survives resizing and enlarged text without losing the command mo
     [1366, 900],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await expect(identity).toContainText('KipAra');
+    await expect(identity).toContainText('KipSoru');
     await expect(identity).toContainText('Örnek Şirket');
     await expect(identity).toContainText('Deneme');
     await settle(page);
@@ -137,7 +137,7 @@ test('identity survives resizing and enlarged text without losing the command mo
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  await expect(identity).toContainText('KipAra');
+  await expect(identity).toContainText('KipSoru');
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

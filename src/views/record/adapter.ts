@@ -1,8 +1,8 @@
 import { type ApiClient, ApiError, type DocumentRequest, type DocumentResponse } from '@/api';
+import type { SchemaCache, SchemaScope } from '@/api/schema-cache';
 import { stripHtmlTagsSafe } from '@/api/frappe-errors';
 
 import { formatRecordMessage } from './messages';
-import { validateNewRecordContext } from './prefill';
 import {
   SchemaValidationError,
   validateDocTypeMeta,
@@ -27,18 +27,26 @@ export class RecordApiError extends Error {
   public readonly code: RecordErrorCode;
   public readonly status: number | undefined;
   public readonly fieldErrors: Readonly<Record<string, string>> | undefined;
+  /** Every sanitised server message of a validation error, in server order. */
+  public readonly serverMessages: readonly string[] | undefined;
+  /** Field names from a MandatoryError, when the server sends the exception line. */
+  public readonly missingFields: readonly string[] | undefined;
 
   public constructor(options: {
     code: RecordErrorCode;
     message: string;
     status?: number | undefined;
     fieldErrors?: Readonly<Record<string, string>> | undefined;
+    serverMessages?: readonly string[] | undefined;
+    missingFields?: readonly string[] | undefined;
   }) {
     super(options.message);
     this.name = 'RecordApiError';
     this.code = options.code;
     this.status = options.status;
     this.fieldErrors = options.fieldErrors;
+    this.serverMessages = options.serverMessages;
+    this.missingFields = options.missingFields;
   }
 }
 
@@ -52,6 +60,22 @@ export interface DocumentRecordAdapterConfig {
   /** `uploadFile` is optional. Without it the record adapter offers no file upload. */
   api: Pick<ApiClient, 'requestDocument'> & Partial<Pick<ApiClient, 'uploadFile'>>;
   locale?: RecordLocale | undefined;
+  /**
+   * Schema cache keyed by tenant, user and bootstrap `meta_hash` (G-63).
+   * Used only together with `schemaScope`. Without them the adapter keeps its own in-memory map.
+   */
+  schemaCache?: SchemaCache<CachedSchema> | undefined;
+  /**
+   * Reads the current cache scope. If it returns `undefined` or fails, the schema is not cached.
+   * Every schema read still revalidates with the ETag. `meta_hash` only decides which entry may be used.
+   */
+  schemaScope?: ((signal?: AbortSignal) => Promise<SchemaScope | undefined>) | undefined;
+}
+
+/** A cached schema and the ETag it came with. */
+export interface CachedSchema {
+  etag: string | undefined;
+  meta: DocTypeMeta;
 }
 
 // The sanitiser lives in the shared API layer. It is re-exported here for existing callers.
@@ -100,6 +124,85 @@ function extractSafeServerMessage(body: Record<string, unknown>): string | undef
     }
   }
 
+  return undefined;
+}
+
+/** Returns every sanitised message from `_server_messages` and v2 `errors`. Malformed items are skipped. */
+function extractAllServerMessages(body: Record<string, unknown>): string[] {
+  const result: string[] = [];
+  const raw = body['_server_messages'];
+  if (typeof raw === 'string' && raw.length > 0) {
+    try {
+      const outer: unknown = JSON.parse(raw);
+      if (Array.isArray(outer)) {
+        for (const item of outer) {
+          if (typeof item !== 'string') continue;
+          try {
+            const inner: unknown = JSON.parse(item);
+            if (
+              typeof inner === 'object' &&
+              inner !== null &&
+              typeof (inner as Record<string, unknown>)['message'] === 'string'
+            ) {
+              const clean = stripHtmlTagsSafe(
+                String((inner as Record<string, unknown>)['message']),
+              );
+              if (clean.length > 0) result.push(clean);
+            }
+          } catch {
+            // Skip one malformed message (SZ-8).
+          }
+        }
+      }
+    } catch {
+      // Never expose malformed serialized server messages (SZ-8).
+    }
+  }
+  const v2Errors = body['errors'];
+  if (Array.isArray(v2Errors)) {
+    for (const item of v2Errors) {
+      if (
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as Record<string, unknown>)['message'] === 'string'
+      ) {
+        const clean = stripHtmlTagsSafe(String((item as Record<string, unknown>)['message']));
+        if (clean.length > 0) result.push(clean);
+      }
+    }
+  }
+  return result;
+}
+
+const FIELDNAME_PATTERN = /^[a-z_][a-z0-9_]{0,139}$/;
+
+/**
+ * Frappe raises `MandatoryError("[doctype, name]: field_a, field_b")`. The line reaches the client
+ * only when tracebacks are allowed. Only plain field names are kept.
+ */
+function extractMissingFields(body: Record<string, unknown>): string[] | undefined {
+  const candidates: string[] = [];
+  if (typeof body['exception'] === 'string') candidates.push(body['exception']);
+  const v2Errors = body['errors'];
+  if (Array.isArray(v2Errors)) {
+    for (const item of v2Errors) {
+      if (typeof item === 'object' && item !== null) {
+        const text = (item as Record<string, unknown>)['exception'];
+        if (typeof text === 'string') candidates.push(text);
+      }
+    }
+  }
+  for (const candidate of candidates) {
+    const lines = candidate.trim().split('\n');
+    const line = lines[lines.length - 1] ?? '';
+    const match = /MandatoryError: \[[^\]]*\]: (.+)$/.exec(line);
+    if (!match?.[1]) continue;
+    const names = match[1]
+      .split(',')
+      .map((name) => name.trim())
+      .filter((name) => FIELDNAME_PATTERN.test(name));
+    if (names.length > 0) return names;
+  }
   return undefined;
 }
 
@@ -166,7 +269,14 @@ function toRecordError(error: ApiError, rawBody: unknown, locale: RecordLocale):
       return make('invalid_response', formatRecordMessage(locale, 'invalidServerResponse'));
     case 'invalid_request':
       if (error.status === 417 || (excType !== undefined && VALIDATION_TYPES.has(excType))) {
-        return make('validation', safeMsg ?? formatRecordMessage(locale, 'validationServerError'));
+        const serverMessages = extractAllServerMessages(body);
+        return new RecordApiError({
+          code: 'validation',
+          status,
+          message: safeMsg ?? formatRecordMessage(locale, 'validationServerError'),
+          serverMessages: serverMessages.length > 0 ? serverMessages : undefined,
+          missingFields: extractMissingFields(body),
+        });
       }
       return make('server_error', formatRecordMessage(locale, 'errorDefaultDescription'));
     default:
@@ -185,7 +295,30 @@ export function createDocumentRecordAdapter(
 ): RecordDataAdapter {
   const { api } = config;
   const locale: RecordLocale = config.locale ?? 'tr';
-  const metaCache = new Map<string, { etag: string | undefined; meta: DocTypeMeta }>();
+  const localCache = new Map<string, CachedSchema>();
+
+  /** Returns the cache view for one read. Scope is read once, so get and set use the same scope. */
+  async function schemaStore(signal?: AbortSignal): Promise<{
+    get(key: string): CachedSchema | undefined;
+    set(key: string, value: CachedSchema): void;
+  }> {
+    const { schemaCache, schemaScope } = config;
+    if (!schemaCache || !schemaScope) {
+      return { get: (key) => localCache.get(key), set: (key, value) => localCache.set(key, value) };
+    }
+    let scope: SchemaScope | undefined;
+    try {
+      scope = await schemaScope(signal);
+    } catch {
+      scope = undefined;
+    }
+    if (!scope) return { get: () => undefined, set: () => undefined };
+    const current = scope;
+    return {
+      get: (key) => schemaCache.get(current, key),
+      set: (key, value) => schemaCache.set(current, key, value),
+    };
+  }
 
   async function requestJsonWithMeta(
     path: string,
@@ -225,6 +358,17 @@ export function createDocumentRecordAdapter(
     return { notModified: false, etag: result.etag, body: result.body };
   }
 
+  function parseRecordResult(body: unknown): RecordDocument {
+    try {
+      return validateRecordEnvelope(body);
+    } catch {
+      throw new RecordApiError({
+        code: 'invalid_response',
+        message: formatRecordMessage(locale, 'invalidServerResponse'),
+      });
+    }
+  }
+
   // The record may not be saved yet, so the file is not bound to a record here. The server
   // binds the file to the record when the record is saved with this address.
   const uploadFile: RecordDataAdapter['uploadFile'] = hasFileUpload(api)
@@ -239,31 +383,31 @@ export function createDocumentRecordAdapter(
       }
     : undefined;
 
+  async function changeStatus(
+    doctype: string,
+    name: string,
+    modified: string | undefined,
+    docstatus: 1 | 2,
+    signal: AbortSignal | undefined,
+  ): Promise<RecordDocument> {
+    if (!modified?.trim()) {
+      throw new RecordApiError({
+        code: 'validation',
+        message: formatRecordMessage(locale, 'missingVersionError'),
+      });
+    }
+    const result = await requestJsonWithMeta(
+      `/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`,
+      { method: 'PUT', body: { docstatus, modified }, externalSignal: signal },
+    );
+    return parseRecordResult(result.body);
+  }
+
   return {
     uploadFile,
-    async getNewRecordContext(params) {
-      if (params.doctype !== 'Leave Application') return undefined;
-      const result = await requestJsonWithMeta(
-        '/api/method/hrms_tr.api.get_leave_request_context',
-        {
-          method: 'GET',
-          externalSignal: params.signal,
-        },
-      );
-      try {
-        return validateNewRecordContext(result.body);
-      } catch (err) {
-        if (err instanceof SchemaValidationError) {
-          throw new RecordApiError({
-            code: 'invalid_response',
-            message: formatRecordMessage(locale, 'invalidServerResponse'),
-          });
-        }
-        throw err;
-      }
-    },
     async getDocTypeMeta(params: GetDocTypeMetaParams): Promise<DocTypeMeta> {
       const cacheKey = `${params.doctype}::${params.language ?? ''}`;
+      const metaCache = await schemaStore(params.signal);
       const cached = metaCache.get(cacheKey);
       const query: Record<string, string> = { doctype: params.doctype, surface: 'web' };
       if (params.language) {
@@ -406,6 +550,14 @@ export function createDocumentRecordAdapter(
         });
       }
     },
+
+    // The status change goes through the usual record address. The server checks the submit or
+    // cancel permission for it and rejects an old `modified` value (SZ-11).
+    submitRecord: (params) =>
+      changeStatus(params.doctype, params.record.name, params.record.modified, 1, params.signal),
+
+    cancelRecord: (params) =>
+      changeStatus(params.doctype, params.record.name, params.record.modified, 2, params.signal),
 
     async runDocAction(params: RunDocActionParams): Promise<RecordDocument | undefined> {
       const encodedDoctype = encodeURIComponent(params.doctype);

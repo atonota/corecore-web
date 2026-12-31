@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 
-import { useLanguage } from '@/app/locale';
+import { useMessage } from '@/app/locale';
 
-import { statusMessages } from '../status/statusMessages';
+import { useDisplayNames } from '../display-names';
 import type { ShellSearchHit } from '../view-data';
 
 /** State of a global search. `idle` means no search was sent yet. */
@@ -23,43 +23,43 @@ interface SearchResultsProps {
  * The list shows only what the server returned. A hit without an address is plain text.
  */
 export function SearchResults({ state, onOpen }: SearchResultsProps) {
-  const language = useLanguage();
-  const text = language === 'tr' ? statusMessages.tr : statusMessages.en;
+  const m = useMessage();
+  const names = useDisplayNames();
   if (state.kind === 'idle') return null;
   if (state.kind === 'loading') {
     return (
       <p className="shell-search-note" role="status">
-        {text.searching}
+        {m('shell.status.searching')}
       </p>
     );
   }
   if (state.kind === 'failed') {
     return (
       <p className="shell-search-note" role="alert">
-        {text.searchFailed}
+        {m('shell.status.searchFailed')}
       </p>
     );
   }
   if (state.hits.length === 0) {
     return (
       <p className="shell-search-note" role="status">
-        {text.noResults}
+        {m('shell.status.noResults')}
       </p>
     );
   }
   return (
-    <ul className="shell-search" aria-label={text.results}>
+    <ul className="shell-search" aria-label={m('shell.status.results')}>
       {state.hits.map((hit) => (
         <li key={`${hit.doctype}\u0000${hit.name}`}>
           {hit.href ? (
             <Link className="shell-item shell-search-hit" to={hit.href} onClick={onOpen}>
               <span className="shell-search-title">{hit.title}</span>
-              <span className="shell-search-meta">{hit.doctype}</span>
+              <span className="shell-search-meta">{names.doctype(hit.doctype)}</span>
             </Link>
           ) : (
             <span className="shell-search-hit">
               <span className="shell-search-title">{hit.title}</span>
-              <span className="shell-search-meta">{hit.doctype}</span>
+              <span className="shell-search-meta">{names.doctype(hit.doctype)}</span>
             </span>
           )}
         </li>

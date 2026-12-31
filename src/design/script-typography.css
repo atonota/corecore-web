@@ -1,0 +1,62 @@
+/* Traditional Chinese follows the generic Chinese rule so regional tags take precedence. */
+[lang]:not(code, kbd, pre, samp) {
+  font-family: var(--font-ui);
+}
+:is(:root, :root *):is(:lang(el)) {
+  --font-ui: var(--font-ui-greek);
+  --ant-font-family: var(--font-ui-greek);
+}
+:is(:root, :root *):is(
+  :lang(ar),
+  :lang(fa),
+  :lang(ur),
+  :lang(ps),
+  :lang(ug),
+  :lang(sd),
+  :lang(ckb)
+) {
+  --font-ui: var(--font-ui-arabic);
+  --ant-font-family: var(--font-ui-arabic);
+}
+:is(:root, :root *):is(:lang(he), :lang(iw), :lang(yi)) {
+  --font-ui: var(--font-ui-hebrew);
+  --ant-font-family: var(--font-ui-hebrew);
+}
+:is(:root, :root *):is(:lang(hi), :lang(mr), :lang(ne), :lang(sa)) {
+  --font-ui: var(--font-ui-devanagari);
+  --ant-font-family: var(--font-ui-devanagari);
+}
+:is(:root, :root *):is(:lang(th)) {
+  --font-ui: var(--font-ui-thai);
+  --ant-font-family: var(--font-ui-thai);
+}
+:is(:root, :root *):is(:lang(ja)) {
+  --font-ui: var(--font-ui-ja);
+  --ant-font-family: var(--font-ui-ja);
+}
+:is(:root, :root *):is(:lang(zh), :lang(zh-Hans), :lang(zh-CN), :lang(zh-SG)) {
+  --font-ui: var(--font-ui-zh-hans);
+  --ant-font-family: var(--font-ui-zh-hans);
+}
+:is(:root, :root *):is(:lang(zh-Hant), :lang(zh-TW), :lang(zh-HK), :lang(zh-MO)) {
+  --font-ui: var(--font-ui-zh-hant);
+  --ant-font-family: var(--font-ui-zh-hant);
+}
+:is(:root, :root *):is(:lang(ko)) {
+  --font-ui: var(--font-ui-ko);
+  --ant-font-family: var(--font-ui-ko);
+}
+/* Cursive scripts connect adjacent letters; non-zero letter-spacing breaks shaping and is forbidden. */
+:is(:root, :root *):is(
+  :lang(ar),
+  :lang(fa),
+  :lang(ur),
+  :lang(ps),
+  :lang(ug),
+  :lang(sd),
+  :lang(ckb),
+  :lang(syr),
+  :lang(nqo)
+) {
+  letter-spacing: var(--letter-spacing-cursive) !important;
+}

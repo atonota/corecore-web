@@ -32,6 +32,11 @@
   gap: var(--module-gap);
   align-items: center;
 }
+/* A long account e-mail wraps at 200 % text instead of pushing the page wider (CW-P157). */
+.module-context > div {
+  min-width: 0;
+  max-width: 100%;
+}
 .module-context dt {
   color: var(--module-muted);
 }
@@ -111,4 +116,48 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--module-gap);
+}
+
+/* A measurement runs (CW-P157). The button waits but keeps the focus. */
+.coverage-action .coverage-refresh[aria-disabled='true'] {
+  color: var(--ant-color-text-disabled);
+  cursor: not-allowed;
+}
+/* A status that wraps stays close to its own row. */
+.coverage-row {
+  row-gap: 0;
+}
+/* The notice sits under the button, so a phone shows it without scrolling. */
+.coverage-action {
+  min-width: 0;
+  max-width: 100%;
+}
+.coverage-notice:not(:empty) {
+  margin-block-start: var(--space-xs);
+}
+
+.guardian-options input[type='checkbox'] {
+  font-family: var(--font-ui);
+  font-size: var(--module-font);
+}
+
+.proposal-review,
+.proposal-review .module-context > div {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.proposal-review,
+.proposal-review .ant-btn,
+.proposal-review .ant-checkbox-wrapper {
+  line-height: normal;
+}
+.proposal-review .ant-btn {
+  align-self: flex-start;
+  max-width: calc(100% / (1 + var(--hit-expand)));
+  height: auto;
+  min-height: var(--control-h-md);
+  white-space: normal;
+}
+.proposal-review dd {
+  white-space: pre-wrap;
 }

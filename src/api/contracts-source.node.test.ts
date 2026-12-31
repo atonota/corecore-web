@@ -84,6 +84,15 @@ describe('sözleşme kopyasının kaynağı', () => {
     expect(contract('platform_core-identity')).toContain(path);
   });
 
+  // CC-P361: the company administrator decides on the support operator's report access.
+  it.each([
+    '/platform_core.api.support_consent.allow_operator_audit_report:',
+    '/platform_core.api.support_consent.list_operator_audit_report_approvals:',
+    '/platform_core.api.support_consent.revoke_operator_audit_report:',
+  ])('erişim sözleşmesinde %s ucu vardır', (path) => {
+    expect(contract('platform_core-access')).toContain(path);
+  });
+
   // AJA-833: reseller endpoints.
   it.each([
     '/platform_core.api.reseller.list_customers:',

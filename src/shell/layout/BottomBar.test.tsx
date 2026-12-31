@@ -1,10 +1,11 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ViewDataProvider } from '../view-data';
 import { AppShell } from './AppShell';
+import { render } from '../testing/turkish';
 
 const original = window.matchMedia;
 const originalViewport = Object.getOwnPropertyDescriptor(window, 'visualViewport');
@@ -54,7 +55,7 @@ afterEach(() => {
 function renderShell() {
   render(
     <MemoryRouter>
-      <ViewDataProvider value={null}>
+      <ViewDataProvider value={{ search: { search: async () => [] } }}>
         <AppShell>
           <p>İçerik</p>
         </AppShell>
@@ -118,6 +119,7 @@ describe('telefon alt çubuğu', () => {
       'true',
     );
     expect(screen.getByRole('banner', { name: 'Kimlik şeridi' })).toHaveTextContent('KipAra');
+    expect(screen.getByRole('searchbox')).toHaveFocus();
     await user.keyboard('{Escape}');
     expect(search).toHaveFocus();
   });

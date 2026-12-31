@@ -2,7 +2,6 @@
  * Address contract (RE-9). All addresses are generated here.
  * The route registry is in `routes.ts`.
  */
-import { LEAVE_PATHS } from '@/modules/registry';
 
 import type { ViewType } from './tokens';
 
@@ -21,18 +20,16 @@ export const routes = {
     `/${encodeURIComponent(module)}/${encodeURIComponent(doctype)}${
       view && view !== 'table' ? `?gorunum=${view}` : ''
     }`,
+  newRecord: (module: string, doctype: string) =>
+    `${routes.collection(module, doctype)}?${queryKeys.create}=1`,
   record: (module: string, doctype: string, name: string) =>
     `/${encodeURIComponent(module)}/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`,
   agent: (id: string) => `/ajanlar/${encodeURIComponent(id)}`,
-  /**
-   * Address of the new leave request link. The home page button and the menu link use it.
-   * The target is the leave request form (AJA-4346). Source: `LEAVE_PATHS` in `src/modules/registry.ts`.
-   */
-  newLeave: (): string => LEAVE_PATHS.create,
 };
 
 /** Address parameters. */
 export const queryKeys = {
+  create: 'new',
   view: 'gorunum',
   /** Forces a sample data state. Read only on sample pages. */
   demoState: 'durum',

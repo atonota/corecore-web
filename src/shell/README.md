@@ -85,6 +85,56 @@ Geniş ekranda başlık sabit kalır. Sayfa gövdesi başlığın altında kayar
 
 Telefonda başlık sayfayla birlikte kayar. Telefon ekranı kısadır. Sabit başlık içeriğin çoğunu kapatırdı. Telefonda yalnız üst çubuk sabittir. Üst çubukta menü düğmesi vardır.
 
+## İçeriğe geç bağlantısı
+
+Kabuğun ilk Tab durağı “İçeriğe geç” bağlantısıdır. Bağlantı yan menüyü atlatır (WCAG 2.4.1).
+
+- Enter tuşu odağı `main` öğesine taşır. Sonraki Tab içeriğin ilk kontrolüne gider.
+- Bağlantı adresi ve geçmişi değiştirmez. Bu yüzden çıkış uyarısı açılmaz.
+- Bağlantı odakta değilken ekranın dışında durur ve yer kaplamaz.
+- `main` yalnız odaktayken `tabindex` taşır. Böylece sayfaya tıklamak `main` öğesine odak vermez.
+- Odağı `layout/focusContent.ts` taşır. Destek paylaşımı bandı da aynı yardımcıyı kullanır.
+- İçeriğin odak göstergesi, üst kenardaki tek düz çizgidir. Yüksek kontrastta çizgi `CanvasText` rengini alır.
+- Menü ya da tam ekran panel açıkken bağlantı çizilmez.
+
+Kod `layout/SkipLink.tsx` dosyasındadır. Tarayıcı testi `e2e/skip-link.spec.ts` dosyasıdır.
+
+### Menüden klavyeyle açılan sayfa
+
+Kullanıcı menüdeki bağlantıya Enter ile basarsa odak yeni sayfanın içeriğine geçer.
+Böylece kullanıcı menünün kalan bağlantılarını geçmez.
+Aynı kural komut kutusunda ve telefondaki alt çubukta da geçerlidir.
+
+- Odak ancak istenen sayfa gerçekten açılınca taşınır. Taslak sorusu geçişi durdurursa odak içeriğe geçmez.
+- Açık sayfanın bağlantısı da odağı içeriğe taşır.
+- Kural dar şeritte, sağ alt menüde ve telefon çekmecesinde de geçerlidir.
+- Fare, dokunma, yeni sekme ve tarayıcının Geri düğmesi odağı taşımaz.
+- Sayfa odağı kendisi verirse kabuk o odağı değiştirmez.
+- Grubu açıp kapatan düğme odağı taşımaz.
+
+Kod `layout/MenuFocus.tsx` dosyasındadır. Tarayıcı testi `e2e/menu-focus.spec.ts` dosyasıdır.
+
+Kişi sayfa yüklenirken Tab, ok tuşu ya da fareyle başka yere geçerse odak yeni yerinde kalır.
+
+Komut kutusunda kural iki yolla çalışır:
+
+- Kullanıcı sayfa açan hazır eylem düğmesine klavyeyle basar.
+- Kullanıcı arama sonucunu Enter ile açar.
+
+Yalnız arama yapınca sayfa değişmez ve odak arama alanında kalır.
+Örnek gösteren hazır eylem sayfa açmaz ve odağı taşımaz.
+Alt çubuktaki "Ara" ve "Menü" düğmeleri panel açar. Bu düğmeler odağı içeriğe taşımaz.
+"Ara" odağı arama alanına verir. Arama bağlantısı yoksa alan çizilmez ve odak menünün kapatma düğmesine gider.
+
+Bağlantı olmayan bir kontrol sayfa açacaksa `navigate` çağrısından hemen önce `expectPage(adres)` çağırın.
+Bu işlev `layout/pageRequest.ts` dosyasındadır. İkinci bir odak düzeneği kurmayın.
+
+## Metin alanının ölçüm kutusu
+
+Kendiliğinden büyüyen metin alanı, boyunu gizli bir kutuyla ölçer. Kutuyu kütüphane sayfaya ekler.
+Canlı sunucunun CSP kuralı kutunun satır içi stilini engeller. O zaman kutu görünür ve alan yanlış büyür.
+`src/design/textarea-measure.ts` bu stili CSP kuralına uyan yolla yazar. Tarayıcı testi `e2e/textarea-measure.spec.ts` dosyasıdır.
+
 ## Rotalar
 
 Rota kaydı `routes.ts` dosyasındadır. Adres yardımcıları `paths.ts` dosyasındadır.
@@ -126,11 +176,27 @@ Menü yalnız açılabilen sayfaları gösterir. Menüyü `nav.ts` dosyası kura
 
 Gruplar açılış verisinden (`get_bootstrap`) gelir. Grupta yalnız DocType bağlantıları vardır. Sahte sunucunun açılış verisinde grup yoktur. Bu yüzden sahte sunucuyla menüde grup görünmez.
 
+### Ofis araçları
+
+"Ofis araçları" grubu posta, takvim ve dosyalar gibi ürünleri gösterir. Grup "Yönetim" grubundan önce gelir. Aynı ürünler ana sayfadaki "Açabileceğiniz bölümler" listesinin sonunda da yer alır.
+
+1. Listeyi sunucu verir. İstek `platform_core.api.app_modules.call` ucuna gider. Modül `suite_modules`, eylem `list_products` olur.
+2. Uygulama girişi listeyi `viewData.navigation.loadProducts` ile verir. Sayfa bu isteği beklemez. Menü ve ana sayfa aynı yanıtı kullanır.
+3. `products.ts` yanıtı denetler. Bilinmeyen ürünü ve güvensiz yolu atar. Yol yalnız aynı sitede olabilir. Örnek: `/mail`. Yolun sonunda basit bir sorgu olabilir. Örnek: `/drive/recent?type=drawing`.
+4. Ürün adları ortak katalogdadır. Anahtarlar `shell.products.` ile başlar. Sunucunun gönderdiği başlık gösterilmez.
+5. Boş listede ve 403 yanıtında grup görünmez. Panel ileti göstermez.
+6. İlk istek ağ hatası veya sunucu hatasıyla düşerse panel "Ofis araçları yüklenemedi." iletisini gösterir. İletinin yanında "Yeniden dene" düğmesi vardır. Düğme yalnız ürün listesini yeniden ister.
+7. Sonraki istek düşerse eski grup kalır. Menünün geri kalanı da böyle davranır.
+8. "Yönetim" grubu ürün listesini en çok 500 milisaniye bekler. Liste daha geç gelirse ürünler menünün sonuna eklenir. Böylece "Yönetim" bağlantıları yerinden oynamaz.
+9. Ürün, panelin dışında ayrı bir sayfadır. Bağlantı düz `<a href>` öğesidir. Tarayıcı sayfayı baştan yükler.
+
+Yeni ürün eklemek için `products.ts`, `productNav.ts` ve iki dil kataloğunu değiştirin. Sahte sunucuda ürünleri `urunler-acik` senaryosu açar. `urunler-gec` listeyi 2 saniye geç verir. `urunler-hata` ilk istekte 500 döndürür.
+
 ### Yetki süzgeci (G-94)
 
 Menü, kullanıcının açamadığı sayfayı göstermez. Süzgeç `nav.ts` içindeki `permittedNav` işlevidir.
 
-1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "İzin talepleri" sayfası `Leave Application` türünü okur.
+1. Modül kaydı, sayfanın okuduğu DocType adlarını `requires` alanında yazar. Örneğin "Genel ayarlar" sayfası `PLT Tenant Settings` türünü okur.
 2. Kabuk bu türleri `viewData.navigation.loadReadable` ile sunucuya sorar.
 3. Uygulama girişi her tür için tanım ucunu (`get_doctype`) çağırır. Sunucu okuma yetkisi yoksa 403 verir.
 4. Sunucunun sidebar grupları Frappe'nin izin süzgecinden geçmiştir. Gruptaki türler okunabilir sayılır.
@@ -255,16 +321,12 @@ Bu uç OpenAPI sözleşmesinde yoktur. API istemcisi OpenAPI sözleşmesinden ü
 
 ### Ana sayfa (Bekleyenler)
 
-- Ana sayfanın adı "Bekleyenler" olur. Veri `get_home_summary` ucundan gelir.
-- Bölüm sırası şöyledir: bekleyen onaylar, sorunlu kayıtlar, son değişiklikler, özet sayılar.
-- Kullanıcı talebi bu ekranda onaylar ya da reddeder. Sonuç aynı satırda görünür.
-- Sonucu ekran okuyucu da duyurur. Duyuru alanının adı "Karar sonucu" olur.
-- Onay ya da ret hata verirse talep listede kalır. Hata satırda yazılır.
-- Yükleme sırasında yüzde, sahte çubuk ve uydurma saat gösterilmez.
-- Bağlantı `ShellHomeData` türündedir. `createShellModuleEnvironment` bağlantıyı da kurar.
-- Uygulama girişi isterse bağlantıyı `viewData.home` alanıyla da verebilir.
-- Bağlantı hiç yoksa sayfa bunu açıkça yazar. Örnek ajan gösterilmez.
-- Testler: `pages/HomePage.test.tsx`, `view-data/home-client.test.ts`, `e2e/home.spec.ts`.
+Ana sayfa “Bekleyen işiniz yok.” mesajını gösterir.
+Kullanıcı mesajın altında açabileceği modülleri görür.
+Menü ve ana sayfa aynı yetki kurallarını kullanır.
+Kenar çubuğu bekleyen iş sayısını göstermez.
+
+Testler `pages/HomePage.test.tsx`, `cw_p30.test.ts` ve `e2e/cw_p30.spec.ts` dosyalarındadır.
 
 ## Yardımcı panel
 
@@ -292,6 +354,18 @@ Odak perdesini yalnız iletişim kutusu açar. Menü, alt menü paneli, çalış
 3. **Adlı değerler.** `shell.css` dosyasının başında adlı değer bölümü vardır. Kaynakta karşılığı olmayan boşluk, ölçü ve süreler oradadır. `foundation` boşluk ve hareket tokenlarını koyunca bölüm oraya taşınır. Bölüm dışında sabit değer yazılmaz. `shellCss.node.test.ts` bunu denetler.
 
 Bileşenler yalnız `useFocusDim` kancasını ve `shellTokens` nesnesini kullanır. Bu yüzden geçişte bileşen kodu değişmez.
+
+## Kabuk metinleri
+
+Kabuk metinleri ortak katalogdadır. İngilizce metin `src/app/locale/messages/en-GB.ts` dosyasındadır. Türkçe metin `tr.ts` dosyasındadır. Kabuk anahtarları `shell.` ile başlar.
+
+Bileşen metni `useMessage` kancasıyla okur. Böylece dil değişince metin de değişir. Modül düzeyinde metin saklamayın.
+
+Yardımcı panelin örnek akışı `assist/sampleMessages.ts` dosyasındadır. Bu dosya iki dili birlikte taşır. Örnek metin böylece dil kataloğuna yük olmaz.
+
+- `shell-language.test.tsx` İngilizce kabukta Türkçe metin arar.
+- `shell-language.node.test.ts` kaynakta tek dilli metin arar.
+- `e2e/shell-language.spec.ts` aynı aramayı tarayıcıda yapar.
 
 ## Denemeler
 
@@ -327,19 +401,31 @@ Ekran genişliği tek başına dokunmatik giriş anlamına gelmez.
 
 Kimlik şeridi kiracıyı, ortamı ve kipi gösterir.
 Kiracı adı açık çalışma alanından gelir.
-Ortam, uygulamanın verdiği `modules.mode` alanından gelir.
-`example` değeri “Deneme”, `live` değeri “Canlı” olarak görünür.
-Bu alan gelmediyse şerit “Doğrulanıyor” yazar.
+
+Ortam yazısı sunucunun açılış yanıtından gelir. Uygulama sonucu `testSite` alanıyla kabuğa verir.
+Beş durum vardır:
+
+| Sunucunun yanıtı                             | `testSite`  | Şeritteki yazı |
+| -------------------------------------------- | ----------- | -------------- |
+| `environment: "test"`                        | `true`      | “Deneme”       |
+| `environment: "live"`                        | `false`     | “Canlı”        |
+| Yanıt geldi ama alan yok (eski sunucu)       | `false`     | “Canlı”        |
+| Yanıtta tanınmayan bir ad var                | `undefined` | “Doğrulanıyor” |
+| Yanıt henüz gelmedi ya da uygulama okuyamadı | `undefined` | “Doğrulanıyor” |
+
+Yanıt geç gelirse kabuk yazıyı düzeltir. İlk istek düşerse kabuk sekmeye dönüşte menüyü yeniden ister. Yazı da bu yanıtla düzelir.
+Panel örnek veriyle çalışıyorsa (`modules.mode` değeri `example`) yazı her durumda “Deneme” olur.
+`testSite` yalnız yazıyı değiştirir. Sayfaların veri kipi değişmez.
 Kabuk ortamı adresten veya derleme türünden tahmin etmez.
 Kip, komut alanındaki seçimi gösterir.
 Dar menüye geçince kip korunur.
 
 Menü bağlantıları önce mevcut yetki süzgecinden geçer.
-`groupNavigation` sonucu üç iş grubuna ayırır.
-Gruplar “Bakmak ve onaylamak”, “İnsan kaynakları” ve “Yönetim” adlarını taşır.
+`groupNavigation` sonucu iki iş grubuna ayırır.
+Gruplar “Bakmak ve onaylamak” ve “Yönetim” adlarını taşır.
+Sunucu ürün verirse araya “Ofis araçları” grubu girer.
 Boş grup görünmez.
 Aynı sayfa yalnız bir kez görünür.
-İzin sayfası varsa genel izin listesi ayrıca gösterilmez.
 Başka bir işi yapan bağlantı korunur.
 Eski açılır menü örnekleri yalnız deneme sayfasında kalır.
 
@@ -458,7 +544,7 @@ Bu bölüm 2 Aralık 2026 Çarşamba günü yazıldı. Kaynak iş AJA-6427 kayd�
 - İzin süzgeci sunucuda kalır. Panel sonuçları kendi başına süzmez.
 - Panel her sonucun türünü tanım ucuna sorar. Tanım ucu okunamaz tür için 403 verir. Panel bu türün sonucunu göstermez.
 - Sonuç kayıt sayfasına bağlantı olur. Türün modülü bilinmezse sonuç düz metin kalır.
-- Arama bağlantısı yoksa metin eskisi gibi asistana gider.
+- Arama bağlantısı yoksa menüden bir sayfa seçebilirsiniz. Soru ve işlem örnekleri metninizi göndermez.
 
 ### Testler
 

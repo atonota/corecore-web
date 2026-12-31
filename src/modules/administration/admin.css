@@ -4,9 +4,9 @@
   min-width: var(--table-col-min-action);
 }
 .admin-matrix-table th:first-child {
-  /* The "Record type" column stays fixed on the left during horizontal scrolling. */
+  /* The "Record type" column stays fixed at the inline start during horizontal scrolling. */
   position: sticky;
-  left: 0;
+  inset-inline-start: 0;
   z-index: 1;
   min-width: var(--table-col-min-text);
   background: var(--module-surface);
@@ -66,4 +66,46 @@
 /* The antd tab overflow button takes the browser's button font size. Keep text at 14 px or more. */
 .module-page .ant-tabs-nav-more {
   font-size: var(--module-font);
+}
+/* CW-P66: hints under the pickers and the summary before saving. Text stays at 14 px or more. */
+.admin-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-min);
+  overflow-wrap: break-word;
+}
+.admin-option {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.admin-option code {
+  font-family: var(--font-code);
+  font-size: var(--font-min);
+}
+.admin-summary {
+  background: var(--color-bg-panel-alt);
+  padding: var(--space-md);
+  border-radius: var(--r-panel);
+}
+.admin-summary h3,
+.admin-summary dl,
+.admin-summary dd,
+.admin-summary p {
+  margin: 0;
+}
+.admin-summary dt {
+  color: var(--color-text-secondary);
+}
+.admin-summary dd {
+  overflow-wrap: break-word;
+}
+/* CC-P361: a dialog is outside the module page, so the page's gap value does not reach its form. */
+.support-report-form {
+  --module-gap: var(--space-md);
+}
+.support-report-form > .module-stack {
+  gap: var(--space-xs);
 }

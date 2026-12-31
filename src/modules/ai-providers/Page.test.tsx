@@ -1,3 +1,4 @@
+import { LanguageProvider } from '@/app/locale';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/errors';
@@ -59,16 +60,18 @@ function client(overrides: Partial<AiProviderClient> = {}): ModuleClient & {
 
 function renderPage(moduleClient: ModuleClient) {
   return render(
-    <ModuleProvider
-      value={{
-        tenant: 'example-site',
-        user: 'example-user',
-        mode: 'example',
-        client: moduleClient,
-      }}
-    >
-      <ProvidersPage />
-    </ModuleProvider>,
+    <LanguageProvider initialLanguage="tr">
+      <ModuleProvider
+        value={{
+          tenant: 'example-site',
+          user: 'example-user',
+          mode: 'example',
+          client: moduleClient,
+        }}
+      >
+        <ProvidersPage />
+      </ModuleProvider>
+    </LanguageProvider>,
   );
 }
 
@@ -140,7 +143,7 @@ describe('AI providers page', () => {
     expect(within(draft).queryByRole('button', { name: 'Bağlantıyı dene' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
-    expect(await screen.findByText('Bağlantı kaydedildi. Bağlantı henüz denenmedi.')).toBeVisible();
+    expect(await screen.findByText('Bağlantı kaydedildi.')).toBeVisible();
     expect(fake.providers.saveProviderConnection).toHaveBeenCalledWith(
       {
         provider: 'anthropic',
@@ -173,7 +176,7 @@ describe('AI providers page', () => {
     renderPage(client({ checkProviderConnection: vi.fn().mockReturnValue(pending) }));
     await fillAnthropic('k');
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
-    await screen.findByText('Bağlantı kaydedildi. Bağlantı henüz denenmedi.');
+    await screen.findByText('Bağlantı kaydedildi.');
     const form = screen.getByRole('region', { name: 'Yeni bağlantı' });
     const button = within(form).getByRole('button', { name: 'Bağlantıyı dene' });
     fireEvent.click(button);
@@ -311,7 +314,7 @@ describe('AI providers page', () => {
     renderPage(client());
     await fillAnthropic('k');
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
-    await screen.findByText('Bağlantı kaydedildi. Bağlantı henüz denenmedi.');
+    await screen.findByText('Bağlantı kaydedildi.');
     const form = screen.getByRole('region', { name: 'Yeni bağlantı' });
     await waitFor(() =>
       expect(within(form).getByRole('button', { name: 'Bağlantıyı dene' })).toHaveFocus(),
@@ -358,18 +361,25 @@ describe('AI providers page', () => {
 describe('SavedPanel focus', () => {
   function renderPanel(canCheck: boolean) {
     return render(
-      <ModuleProvider
-        value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client: {} }}
-      >
-        <SavedPanel label="Birincil" state={undefined} onCheck={vi.fn()} canCheck={canCheck} />
-      </ModuleProvider>,
+      <LanguageProvider initialLanguage="tr">
+        <ModuleProvider
+          value={{ tenant: 'example-site', user: 'example-user', mode: 'example', client: {} }}
+        >
+          <SavedPanel
+            target={{ connection: 'Birincil', provider: 'Anthropic', account: 'Ana hesap' }}
+            state={undefined}
+            onCheck={vi.fn()}
+            canCheck={canCheck}
+          />
+        </ModuleProvider>
+      </LanguageProvider>,
     );
   }
 
   it('moves focus to the panel itself when the check is not offered', async () => {
     renderPanel(false);
     expect(screen.queryByRole('button', { name: 'Bağlantıyı dene' })).toBeNull();
-    const message = screen.getByText('Bağlantı kaydedildi. Bağlantı henüz denenmedi.');
+    const message = screen.getByText('Bağlantı kaydedildi.');
     const panel = message.closest<HTMLElement>('[tabindex="-1"]');
     expect(panel).not.toBeNull();
     await waitFor(() => expect(panel).toHaveFocus());

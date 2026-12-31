@@ -41,16 +41,7 @@ describe('resolveDocumentLanguage: dilden lang ve dir', () => {
     });
   });
 
-  it('Almanca yerel ayarda katalog de ve lang de-DE olur', () => {
-    expect(resolveDocumentLanguage('de-DE')).toEqual({
-      locale: 'de-DE',
-      language: 'de',
-      lang: 'de-DE',
-      dir: 'ltr',
-    });
-  });
-
-  it.each([[undefined], [null], [''], ['   '], ['pl']])(
+  it.each([[undefined], [null], [''], ['   '], ['fr'], ['de'], ['de-DE']])(
     'dil verisi %j olunca lang en-GB ve dir ltr olur; lang boş kalmaz',
     (raw) => {
       expect(resolveDocumentLanguage(raw)).toEqual({

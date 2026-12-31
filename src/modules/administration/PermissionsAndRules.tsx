@@ -1,9 +1,12 @@
-import { Alert, Button, Checkbox, ConfigProvider, Modal, Select, Switch, Tabs, theme } from 'antd';
+import { Alert, Button, Checkbox, ConfigProvider, Select, Switch, Tabs, theme } from 'antd';
 import { PlainInput as Input } from '@/components/controls';
-import { useCallback, useId, useState, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+
+import { ActionDialog } from '@/components/dialog';
 import { useModule } from '../context';
-import { useMutation, useRead } from '../data';
-import { useCopy } from '../messages';
+import { failureKind, type FailureKind, useMutation, useRead } from '../data';
+import { useMessage } from '@/app/locale';
+import { useDisplayNames } from '@/shell/display-names';
 import type { AdminClient } from '../runtime';
 import {
   SCOPES,
@@ -13,7 +16,7 @@ import {
   type Scope,
   type UserPermissionEntry,
 } from './contracts';
-import { fill } from './format';
+import { LinkPicker, type LinkSearch } from './LinkPicker';
 import { AdminResource } from './shared';
 import './admin.css';
 
@@ -28,6 +31,40 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   );
 }
 
+/** A choice of a picker: the technical name and its readable text for the summary. */
+interface Picked {
+  value: string;
+  text: string;
+  /** The user wrote the name by hand, so it can be a display name. */
+  typed?: boolean;
+}
+const NONE: Picked = { value: '', text: '' };
+const USER_DOCTYPE = 'User';
+const DOCTYPE_DOCTYPE = 'DocType';
+
+/**
+ * CW-P66: the readable summary of a form before saving. Each row is a label and the chosen text.
+ * An empty text reads "not chosen yet". The note says the server makes the final decision.
+ */
+function ChoiceSummary({ rows }: { rows: [label: string, text: string][] }) {
+  const m = useMessage();
+  const headingId = useId();
+  return (
+    <section className="module-stack admin-summary" aria-labelledby={headingId}>
+      <h3 id={headingId}>{m('modules.summary.title')}</h3>
+      <dl className="module-stack">
+        {rows.map(([label, text]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{text || m('modules.summary.missing')}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>{m('modules.summary.notFinal')}</p>
+    </section>
+  );
+}
+
 function UserPermissionForm({
   admin,
   close,
@@ -37,18 +74,28 @@ function UserPermissionForm({
   close: () => void;
   saved: () => void;
 }) {
-  const copy = useCopy();
+  const m = useMessage();
+  const names = useDisplayNames();
   const id = useId();
   const write = useMutation();
-  const [user, setUser] = useState('');
-  const [allow, setAllow] = useState('');
-  const [forValue, setForValue] = useState('');
+  const search = useCallback<LinkSearch>(
+    (query, options) => admin.searchLink(query, options),
+    [admin],
+  );
+  const [user, setUser] = useState<Picked>(NONE);
+  const [allow, setAllow] = useState<Picked>(NONE);
+  const [forValue, setForValue] = useState<Picked>(NONE);
+  // CW-P66-B: a value belongs to its record type. A new type clears it and says which value went.
+  const [cleared, setCleared] = useState<string>();
   const [applyAll, setApplyAll] = useState(true);
-  const [applicableFor, setApplicableFor] = useState('');
+  const [applicableFor, setApplicableFor] = useState<Picked>(NONE);
   const [hideDescendants, setHideDescendants] = useState(false);
   const [isDefault, setIsDefault] = useState(false);
   const ready =
-    user.trim() && allow.trim() && forValue.trim() && (applyAll || applicableFor.trim());
+    user.value.trim() &&
+    allow.value.trim() &&
+    forValue.value.trim() &&
+    (applyAll || applicableFor.value.trim());
   return (
     <form
       className="module-stack module-form"
@@ -59,11 +106,17 @@ function UserPermissionForm({
           .run((signal) =>
             admin.createUserPermission(
               {
-                user: user.trim(),
-                allow: allow.trim(),
-                for_value: forValue.trim(),
+                user: user.value.trim(),
+                allow: allow.typed ? names.find(allow.value) : allow.value,
+                for_value: forValue.value.trim(),
                 apply_to_all_doctypes: applyAll ? 1 : 0,
-                ...(applyAll ? {} : { applicable_for: applicableFor.trim() }),
+                ...(applyAll
+                  ? {}
+                  : {
+                      applicable_for: applicableFor.typed
+                        ? names.find(applicableFor.value)
+                        : applicableFor.value,
+                    }),
                 hide_descendants: hideDescendants ? 1 : 0,
                 is_default: isDefault ? 1 : 0,
               },
@@ -75,56 +128,104 @@ function UserPermissionForm({
           });
       }}
     >
-      <Field id={`${id}-user`} label={copy.userField}>
-        <Input
+      <Field id={`${id}-user`} label={m('modules.common.userField')}>
+        <LinkPicker
           id={`${id}-user`}
-          required
-          maxLength={140}
-          value={user}
-          onChange={(event) => setUser(event.target.value)}
+          doctype={USER_DOCTYPE}
+          value={user.value}
+          onChange={(value, text) => setUser({ value, text })}
+          search={search}
+          example={m('modules.picker.exampleUser')}
         />
       </Field>
-      <Field id={`${id}-allow`} label={copy.doctype}>
-        <Input
+      <Field id={`${id}-allow`} label={m('modules.common.doctype')}>
+        <LinkPicker
           id={`${id}-allow`}
-          required
-          maxLength={140}
-          value={allow}
-          onChange={(event) => setAllow(event.target.value)}
+          doctype={DOCTYPE_DOCTYPE}
+          value={allow.value}
+          onChange={(value, text, typed) => {
+            if (value.trim() !== allow.value.trim() && forValue.value.trim()) {
+              setCleared(forValue.value.trim());
+              setForValue(NONE);
+            }
+            setAllow({ value, text, typed });
+          }}
+          search={search}
+          example={m('modules.picker.exampleDoctype')}
         />
       </Field>
-      <Field id={`${id}-value`} label={copy.permissionValue}>
-        <Input
+      <Field id={`${id}-value`} label={m('modules.common.permissionValue')}>
+        <LinkPicker
+          // The search target changes with the type. A fresh picker starts a fresh search.
+          key={allow.value.trim()}
           id={`${id}-value`}
-          required
-          maxLength={140}
-          value={forValue}
-          onChange={(event) => setForValue(event.target.value)}
+          doctype={allow.value.trim()}
+          value={forValue.value}
+          onChange={(value, text) => {
+            setCleared(undefined);
+            setForValue({ value, text });
+          }}
+          search={search}
+          example={m('modules.picker.exampleValue')}
+          waitingHint={m('modules.picker.chooseTypeFirst')}
         />
+        <div role="status">
+          {cleared !== undefined && (
+            <p className="admin-hint">{m('modules.picker.valueCleared', { value: cleared })}</p>
+          )}
+        </div>
       </Field>
       <div className="admin-switch">
         <Switch id={`${id}-all`} checked={applyAll} onChange={setApplyAll} />
-        <label htmlFor={`${id}-all`}>{copy.applyAll}</label>
+        <label htmlFor={`${id}-all`}>{m('modules.common.applyAll')}</label>
       </div>
       {!applyAll && (
-        <Field id={`${id}-for`} label={copy.applicableFor}>
-          <Input
+        <Field id={`${id}-for`} label={m('modules.common.applicableFor')}>
+          <LinkPicker
             id={`${id}-for`}
-            required
-            maxLength={140}
-            value={applicableFor}
-            onChange={(event) => setApplicableFor(event.target.value)}
+            doctype={DOCTYPE_DOCTYPE}
+            value={applicableFor.value}
+            onChange={(value, text, typed) => setApplicableFor({ value, text, typed })}
+            search={search}
+            example={m('modules.picker.exampleDoctype')}
           />
         </Field>
       )}
       <div className="admin-switch">
         <Switch id={`${id}-hide`} checked={hideDescendants} onChange={setHideDescendants} />
-        <label htmlFor={`${id}-hide`}>{copy.hideDescendants}</label>
+        <label htmlFor={`${id}-hide`}>{m('modules.common.hideDescendants')}</label>
       </div>
       <div className="admin-switch">
         <Switch id={`${id}-default`} checked={isDefault} onChange={setIsDefault} />
-        <label htmlFor={`${id}-default`}>{copy.isDefault}</label>
+        <label htmlFor={`${id}-default`}>{m('modules.common.isDefault')}</label>
       </div>
+      <ChoiceSummary
+        rows={[
+          [m('modules.common.userField'), user.text],
+          [
+            m('modules.summary.limitedTo'),
+            allow.text && forValue.text ? `${allow.text}: ${forValue.text}` : '',
+          ],
+          [
+            m('modules.summary.appliesIn'),
+            !allow.text
+              ? ''
+              : applyAll
+                ? m('modules.summary.appliesAll', { doctype: allow.text })
+                : applicableFor.text &&
+                  m('modules.summary.appliesOnly', { doctype: applicableFor.text }),
+          ],
+          [
+            m('modules.summary.options'),
+            [
+              hideDescendants && m('modules.common.hideDescendants'),
+              isDefault && m('modules.common.isDefault'),
+            ]
+              .filter(Boolean)
+              .join(', ') || m('modules.summary.noOptions'),
+          ],
+        ]}
+      />
       {write.state.status === 'error' && (
         <Alert
           role="alert"
@@ -132,20 +233,20 @@ function UserPermissionForm({
           message={
             // Frappe refuses a second copy of the same permission with 409 (AJA-3611).
             write.state.code === 'DuplicateEntryError'
-              ? copy.userPermissionExists
-              : copy[write.state.error]
+              ? m('modules.common.userPermissionExists')
+              : m(`modules.common.${write.state.error}`)
           }
         />
       )}
       <div className="module-actions">
-        <Button onClick={close}>{copy.formCancel}</Button>
+        <Button onClick={close}>{m('modules.common.formCancel')}</Button>
         <Button
           type="primary"
           htmlType="submit"
           disabled={!ready}
           loading={write.state.status === 'pending'}
         >
-          {copy.savePermission}
+          {m('modules.common.savePermission')}
         </Button>
       </div>
     </form>
@@ -153,10 +254,15 @@ function UserPermissionForm({
 }
 
 function UserPermissions({ admin }: { admin: AdminClient }) {
-  const copy = useCopy();
+  const m = useMessage();
+  const names = useDisplayNames();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<UserPermissionEntry>();
-  const [removeError, setRemoveError] = useState(false);
+  // Only an explicit confirmation may delete. The synchronous lock also covers two
+  // events before React commits the disabled button. ModuleProvider scopes it to the account.
+  const requests = useRef(new Map<string, 'pending' | FailureKind>());
+  const [results, setResults] = useState(new Map<string, 'pending' | FailureKind>());
+  const pending = removing !== undefined && results.get(removing.name) === 'pending';
   const load = useCallback(
     async (signal: AbortSignal) =>
       parseUserPermissions(await admin.listUserPermissions({ signal })),
@@ -164,54 +270,79 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
   );
   const read = useRead(load, 'user-permissions');
   async function remove() {
-    if (!removing) return;
+    if (!removing || requests.current.get(removing.name) === 'pending') return;
+    const { name } = removing;
+    requests.current.set(name, 'pending');
+    setResults(new Map(requests.current));
     try {
-      await admin.deleteUserPermission(removing.name, {});
-      setRemoving(undefined);
-      read.refresh();
-    } catch {
-      setRemoveError(true);
+      await admin.deleteUserPermission(name, {});
+      requests.current.delete(name);
+    } catch (error) {
+      requests.current.set(name, failureKind(error, true));
     }
+    setResults(new Map(requests.current));
+    setRemoving((current) => (current === removing ? undefined : current));
+    // Refresh on lost replies too. Only rows returned by the new read can be confirmed again.
+    read.refresh();
   }
   return (
     <div className="module-stack">
       <div className="module-actions">
         <Button type="primary" onClick={() => setAdding(true)}>
-          {copy.addPermission}
+          {m('modules.common.addPermission')}
         </Button>
       </div>
       <AdminResource state={read.state} retry={read.refresh}>
         {(list) =>
           list.length === 0 ? (
-            <p>{copy.userPermissionsEmpty}</p>
+            <p>{m('modules.common.userPermissionsEmpty')}</p>
           ) : (
             <ul className="module-records">
-              {list.map((entry) => (
-                <li key={entry.name} className="module-record">
-                  <div>
-                    <p>{entry.user}</p>
-                    <p>
-                      {entry.allow}: {entry.forValue}
-                    </p>
-                    <p>
-                      {entry.applicableFor
-                        ? fill(copy.onlyDoctype, { doctype: entry.applicableFor })
-                        : copy.allDoctypes}
-                    </p>
-                  </div>
-                  <Button danger onClick={() => (setRemoveError(false), setRemoving(entry))}>
-                    {copy.remove}
-                  </Button>
-                </li>
-              ))}
+              {list.map((entry) => {
+                const result = results.get(entry.name);
+                return (
+                  <li key={entry.name} className="module-record">
+                    <div>
+                      <p>{entry.user}</p>
+                      <p>
+                        {names.doctype(entry.allow)}: {names.record(entry.allow, entry.forValue)}
+                      </p>
+                      <p>
+                        {entry.applicableFor
+                          ? m('modules.common.onlyDoctype', {
+                              doctype: names.doctype(entry.applicableFor),
+                            })
+                          : m('modules.common.allDoctypes')}
+                      </p>
+                      {result && result !== 'pending' && (
+                        <Alert
+                          role="alert"
+                          type="warning"
+                          message={m(
+                            `modules.common.${result === 'uncertain' ? 'failed' : result}`,
+                          )}
+                        />
+                      )}
+                    </div>
+                    <Button
+                      danger
+                      aria-disabled={result === 'pending'}
+                      onClick={() => {
+                        if (result !== 'pending') setRemoving(entry);
+                      }}
+                    >
+                      {m('modules.common.remove')}
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
           )
         }
       </AdminResource>
-      <Modal
+      <ActionDialog
         open={adding}
-        title={copy.addPermission}
-        footer={null}
+        title={m('modules.common.addPermission')}
         destroyOnHidden
         onCancel={() => setAdding(false)}
       >
@@ -223,31 +354,28 @@ function UserPermissions({ admin }: { admin: AdminClient }) {
             read.refresh();
           }}
         />
-      </Modal>
-      <Modal
+      </ActionDialog>
+      <ActionDialog
         open={removing !== undefined}
-        title={copy.removePermission}
+        title={m('modules.common.removePermission')}
         onCancel={() => setRemoving(undefined)}
-        footer={[
-          <Button key="cancel" onClick={() => setRemoving(undefined)}>
-            {copy.formCancel}
-          </Button>,
-          <Button key="remove" danger type="primary" onClick={() => void remove()}>
-            {copy.removePermission}
-          </Button>,
-        ]}
+        cancelLabel={m('modules.common.formCancel')}
+        confirmLabel={m('modules.common.removePermission')}
+        danger
+        confirmButtonProps={{ disabled: pending }}
+        onConfirm={() => void remove()}
       >
         {removing && (
           <p>
-            {fill(copy.removeConfirm, {
+            {m('modules.common.removeConfirm', {
               user: removing.user,
-              allow: removing.allow,
-              value: removing.forValue,
+              allow: names.doctype(removing.allow),
+              value: names.record(removing.allow, removing.forValue),
             })}
           </p>
         )}
-        {removeError && <Alert role="alert" type="error" message={copy.uncertain} />}
-      </Modal>
+        <p role="status">{pending && m('modules.common.processing')}</p>
+      </ActionDialog>
     </div>
   );
 }
@@ -261,7 +389,8 @@ function AccessRuleForm({
   close: () => void;
   saved: () => void;
 }) {
-  const copy = useCopy();
+  const m = useMessage();
+  const names = useDisplayNames();
   const id = useId();
   const write = useMutation();
   const loadRoles = useCallback(
@@ -269,9 +398,16 @@ function AccessRuleForm({
     [admin],
   );
   const roles = useRead(loadRoles, 'rule-roles');
+  const search = useCallback<LinkSearch>(
+    (query, options) => admin.searchLink(query, options),
+    [admin],
+  );
   const [title, setTitle] = useState('');
   const [active, setActive] = useState(true);
-  const [documentType, setDocumentType] = useState('');
+  const [documentChoice, setDocumentChoice] = useState<Picked>(NONE);
+  const documentType = documentChoice.typed
+    ? names.find(documentChoice.value)
+    : documentChoice.value;
   const [role, setRole] = useState<string>();
   const [scope, setScope] = useState<Scope>();
   const [operations, setOperations] = useState<Set<string>>(new Set());
@@ -288,7 +424,7 @@ function AccessRuleForm({
               {
                 title: title.trim(),
                 is_active: active ? 1 : 0,
-                document_type: documentType.trim(),
+                document_type: documentType,
                 role,
                 scope,
                 ...Object.fromEntries(
@@ -306,7 +442,7 @@ function AccessRuleForm({
           });
       }}
     >
-      <Field id={`${id}-title`} label={copy.ruleTitle}>
+      <Field id={`${id}-title`} label={m('modules.rule.title')}>
         <Input
           id={`${id}-title`}
           required
@@ -317,18 +453,19 @@ function AccessRuleForm({
       </Field>
       <div className="admin-switch">
         <Switch id={`${id}-active`} checked={active} onChange={setActive} />
-        <label htmlFor={`${id}-active`}>{copy.ruleActive}</label>
+        <label htmlFor={`${id}-active`}>{m('modules.rule.active')}</label>
       </div>
-      <Field id={`${id}-doctype`} label={copy.doctype}>
-        <Input
+      <Field id={`${id}-doctype`} label={m('modules.common.doctype')}>
+        <LinkPicker
           id={`${id}-doctype`}
-          required
-          maxLength={140}
-          value={documentType}
-          onChange={(event) => setDocumentType(event.target.value)}
+          doctype={DOCTYPE_DOCTYPE}
+          value={documentChoice.value}
+          onChange={(value, text, typed) => setDocumentChoice({ value, text, typed })}
+          search={search}
+          example={m('modules.picker.exampleDoctype')}
         />
       </Field>
-      <Field id={`${id}-role`} label={copy.ruleRoleField}>
+      <Field id={`${id}-role`} label={m('modules.rule.roleField')}>
         <Select<string>
           id={`${id}-role`}
           value={role ?? null}
@@ -336,21 +473,21 @@ function AccessRuleForm({
           loading={roles.state.status === 'loading'}
           options={
             roles.state.status === 'ready'
-              ? roles.state.data.map((entry) => ({ value: entry.name, label: entry.name }))
+              ? names.roleOptions(roles.state.data.map((entry) => entry.name))
               : []
           }
         />
       </Field>
-      <Field id={`${id}-scope`} label={copy.scope}>
+      <Field id={`${id}-scope`} label={m('modules.common.scope')}>
         <Select<Scope>
           id={`${id}-scope`}
           value={scope ?? null}
           onChange={setScope}
-          options={SCOPES.map((value) => ({ value, label: copy[value] }))}
+          options={SCOPES.map((value) => ({ value, label: m(`modules.common.${value}`) }))}
         />
       </Field>
       <fieldset className="admin-checks">
-        <legend>{copy.allowedOperations}</legend>
+        <legend>{m('modules.common.allowedOperations')}</legend>
         {RULE_OPERATIONS.map((operation) => (
           <Checkbox
             key={operation}
@@ -364,26 +501,47 @@ function AccessRuleForm({
               })
             }
           >
-            {copy[operation]}
+            {m(`modules.common.${operation}`)}
           </Checkbox>
         ))}
       </fieldset>
-      <section className="module-stack" aria-label={copy.preview}>
-        <h3>{copy.preview}</h3>
-        <p>{copy.previewUnavailable}</p>
-      </section>
+      <ChoiceSummary
+        rows={[
+          [m('modules.common.doctype'), documentType.trim() && names.doctype(documentType)],
+          [m('modules.rule.role'), role ? names.role(role) : ''],
+          [
+            m('modules.summary.operations'),
+            RULE_OPERATIONS.filter((operation) => operations.has(operation))
+              .map((operation) => m(`modules.common.${operation}`))
+              .join(', ') || m('modules.summary.noOperations'),
+          ],
+          [
+            m('modules.common.scope'),
+            // CW-P66-C: "every record" and a limited scope must not read alike.
+            scope === undefined
+              ? ''
+              : scope === 'all'
+                ? m('modules.summary.scopeAll')
+                : m('modules.summary.scopeLimited', { scope: m(`modules.common.${scope}`) }),
+          ],
+          [
+            m('modules.summary.state'),
+            active ? m('modules.common.active') : m('modules.common.inactive'),
+          ],
+        ]}
+      />
       {write.state.status === 'error' && (
-        <Alert role="alert" type="error" message={copy[write.state.error]} />
+        <Alert role="alert" type="error" message={m(`modules.common.${write.state.error}`)} />
       )}
       <div className="module-actions">
-        <Button onClick={close}>{copy.formCancel}</Button>
+        <Button onClick={close}>{m('modules.common.formCancel')}</Button>
         <Button
           type="primary"
           htmlType="submit"
           disabled={!ready}
           loading={write.state.status === 'pending'}
         >
-          {copy.saveRule}
+          {m('modules.common.saveRule')}
         </Button>
       </div>
     </form>
@@ -391,7 +549,8 @@ function AccessRuleForm({
 }
 
 function AccessRules({ admin }: { admin: AdminClient }) {
-  const copy = useCopy();
+  const m = useMessage();
+  const names = useDisplayNames();
   const [adding, setAdding] = useState(false);
   const load = useCallback(
     async (signal: AbortSignal) => parseAccessRules(await admin.listAccessRules({ signal })),
@@ -402,13 +561,13 @@ function AccessRules({ admin }: { admin: AdminClient }) {
     <div className="module-stack">
       <div className="module-actions">
         <Button type="primary" onClick={() => setAdding(true)}>
-          {copy.addRule}
+          {m('modules.common.addRule')}
         </Button>
       </div>
       <AdminResource state={read.state} retry={read.refresh}>
         {(list) =>
           list.length === 0 ? (
-            <p>{copy.rulesEmpty}</p>
+            <p>{m('modules.common.rulesEmpty')}</p>
           ) : (
             <ul className="module-records">
               {list.map((rule) => (
@@ -417,19 +576,19 @@ function AccessRules({ admin }: { admin: AdminClient }) {
                     <p>{rule.title}</p>
                     <dl className="module-context">
                       <div>
-                        <dt>{copy.doctype}</dt>
-                        <dd>{rule.documentType}</dd>
+                        <dt>{m('modules.common.doctype')}</dt>
+                        <dd>{names.doctype(rule.documentType)}</dd>
                       </div>
                       <div>
-                        <dt>{copy.ruleRole}</dt>
-                        <dd>{rule.role}</dd>
+                        <dt>{m('modules.rule.role')}</dt>
+                        <dd>{names.role(rule.role)}</dd>
                       </div>
                       <div>
-                        <dt>{copy.scope}</dt>
-                        <dd>{copy[rule.scope]}</dd>
+                        <dt>{m('modules.common.scope')}</dt>
+                        <dd>{m(`modules.common.${rule.scope}`)}</dd>
                       </div>
                     </dl>
-                    <p>{rule.active ? copy.active : copy.inactive}</p>
+                    <p>{rule.active ? m('modules.common.active') : m('modules.common.inactive')}</p>
                   </div>
                 </li>
               ))}
@@ -437,10 +596,9 @@ function AccessRules({ admin }: { admin: AdminClient }) {
           )
         }
       </AdminResource>
-      <Modal
+      <ActionDialog
         open={adding}
-        title={copy.addRule}
-        footer={null}
+        title={m('modules.common.addRule')}
         destroyOnHidden
         onCancel={() => setAdding(false)}
       >
@@ -452,7 +610,7 @@ function AccessRules({ admin }: { admin: AdminClient }) {
             read.refresh();
           }}
         />
-      </Modal>
+      </ActionDialog>
     </div>
   );
 }
@@ -460,10 +618,10 @@ function AccessRules({ admin }: { admin: AdminClient }) {
 /** The "User permissions and rules" section. It has two tabs. */
 export default function PermissionsAndRules() {
   const env = useModule();
-  const copy = useCopy();
+  const m = useMessage();
   const admin = env?.client?.admin;
   const { token } = theme.useToken();
-  if (!admin) return <Alert type="info" message={copy.unavailable} />;
+  if (!admin) return <Alert type="info" message={m('modules.common.unavailable')} />;
   // antd writes the selected tab in the primary colour. In the light theme it does not reach 4.5:1.
   // The tab text uses the project's link colour (derived decision 2).
   const tabs = {
@@ -471,6 +629,9 @@ export default function PermissionsAndRules() {
     itemActiveColor: token.colorLinkActive,
     itemHoverColor: token.colorLinkHover,
     inkBarColor: token.colorLink,
+    // Both tabs stay in view on a 320 px screen, so antd does not add its overflow button.
+    // antd puts that button inside the tab list, where assistive technology does not expect it.
+    horizontalItemGutter: token.margin,
   };
   return (
     <ConfigProvider theme={{ components: { Tabs: tabs } }}>
@@ -478,10 +639,14 @@ export default function PermissionsAndRules() {
         items={[
           {
             key: 'permissions',
-            label: copy.userPermissions,
+            label: m('modules.common.userPermissions'),
             children: <UserPermissions admin={admin} />,
           },
-          { key: 'rules', label: copy.accessRules, children: <AccessRules admin={admin} /> },
+          {
+            key: 'rules',
+            label: m('modules.common.accessRules'),
+            children: <AccessRules admin={admin} />,
+          },
         ]}
       />
     </ConfigProvider>

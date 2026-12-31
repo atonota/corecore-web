@@ -1,6 +1,6 @@
 import { Conversations } from '@ant-design/x';
 import type { Conversation } from '@ant-design/x';
-import { Plus, Trash } from '@phosphor-icons/react';
+import { DotsThree, Plus, Trash } from '@phosphor-icons/react';
 import { Button } from 'antd';
 
 import { useStudioStrings } from './strings';
@@ -31,11 +31,32 @@ export function ConversationsPanel({
         {t.newConversation}
       </Button>
       <Conversations
-        items={items}
+        items={items.map((item) => ({
+          ...item,
+          // The library's row listens to the pointer only. The click of this button reaches the row.
+          label: (
+            <button
+              type="button"
+              className="ai-conv-open"
+              title={item.label}
+              aria-current={item.key === activeKey || undefined}
+            >
+              {item.label}
+            </button>
+          ),
+        }))}
         activeKey={activeKey}
         onActiveChange={onSelect}
         groupable
         menu={(conversation) => ({
+          // The library's own trigger is an icon named "ellipsis". It is not translated and not a button.
+          trigger: (
+            <Button
+              type="text"
+              icon={<DotsThree aria-hidden />}
+              aria-label={`${t.conversationActions}: ${items.find(({ key }) => key === conversation.key)?.label ?? ''}`}
+            />
+          ),
           items: [
             {
               key: 'delete',

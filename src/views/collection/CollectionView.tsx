@@ -19,11 +19,15 @@ import {
   useState,
 } from 'react';
 import type { ErrorInfo, ReactNode, RefObject } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { useImeSearch } from '@/components/controls/useImeSearch';
 import { scopedKey } from '@/api/request-order';
+import type { SharedListState } from '@/shell/screen-share/channel';
+import { rtlIconProps } from '@/design/icon-direction';
 import { BulkActions } from './BulkActions';
-import { useCollectionText } from './messages';
+import { fieldLabel, useCollectionText } from './messages';
 import { CardView } from './CardView';
+import { recordChanges } from './closedRecord';
 import { CollectionState } from './CollectionState';
 import { TableView } from './TableView';
 import {
@@ -33,7 +37,15 @@ import {
 } from './collection-tokens';
 import type { CollectionRowHeight } from './collection-tokens';
 import { createCollectionCache } from './query-cache';
-import { applySavedView, isSavedViewActive, readQuery, toListRequest, writeQuery } from './query';
+import {
+  activeSavedView,
+  applySavedView,
+  namesOnlySavedView,
+  readQuery,
+  toListRequest,
+  writeQuery,
+} from './query';
+import { listShareState } from './share';
 import { toGroupSummaryRequest } from './summary';
 import { useGroupSummary } from './use-group-summary';
 import type {
@@ -41,6 +53,7 @@ import type {
   CollectionQuery,
   CollectionSource,
   CollectionSummarySource,
+  ListRequest,
   SavedView,
   ViewType,
 } from './types';
@@ -54,6 +67,22 @@ const heavyViews = {
   gantt: lazy(() => import('./views/GanttView')),
   timesheet: lazy(() => import('./views/TimesheetView')),
 };
+/** Message shown when a view bundle cannot load. A class component cannot use hooks, so this is separate. */
+function ViewFailed() {
+  const text = useCollectionText();
+  return (
+    <div role="alert">
+      <p>{text('collection.view.failed')}</p>
+      <Button
+        onClick={() => {
+          window.location.reload();
+        }}
+      >
+        {text('collection.view.reload')}
+      </Button>
+    </div>
+  );
+}
 class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() {
@@ -63,20 +92,7 @@ class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean 
     /* Errors are presented without raw server or bundler details. */
   }
   override render() {
-    return this.state.failed ? (
-      <div role="alert">
-        <p>Görünüm yüklenemedi.</p>
-        <Button
-          onClick={() => {
-            window.location.reload();
-          }}
-        >
-          Sayfayı yenile
-        </Button>
-      </div>
-    ) : (
-      this.props.children
-    );
+    return this.state.failed ? <ViewFailed /> : this.props.children;
   }
 }
 /**
@@ -104,6 +120,8 @@ function useNarrow(ref: RefObject<HTMLElement | null>) {
 }
 export interface CollectionViewProps {
   definition: CollectionDefinition;
+  /** Title shown instead of `definition.label`. A new title does not load the list again. */
+  title?: string | undefined;
   source: CollectionSource;
   mode?: 'dark' | 'light';
   /**
@@ -121,6 +139,8 @@ export interface CollectionViewProps {
    * The shell owns the address contract. The view does not build addresses.
    */
   recordHref?: ((name: string) => string) | undefined;
+  /** The list sits beside an open record (VIEW-13). A press on a card then opens the record, not a sheet. */
+  beside?: boolean | undefined;
   /**
    * Open organisation (workspace) ID. A change discards every pending request and cached page
    * of the old organisation. A late response or error of the old organisation is not shown.
@@ -132,35 +152,57 @@ export interface CollectionViewProps {
    */
   savedViews?: readonly SavedView[] | undefined;
   /**
+   * State of the read that brings `savedViews`. Default is `ready`: the given views are final.
+   * While it is `loading`, an address that only names a view sends no list request.
+   * On `error` the list opens without the named view and says so.
+   */
+  savedViewsStatus?: 'loading' | 'ready' | 'error' | undefined;
+  /**
    * Table row height: `sm` 36, `md` 42, `lg` 48 px. Default is `md`.
    * On a touch screen (`any-pointer: coarse`) the row is at least `lg`.
    */
   rowHeight?: CollectionRowHeight | undefined;
+  /**
+   * Receives the list's masked screen state for a support share (CW-P41). Hidden field values are
+   * removed before the call. If omitted, no share state is built.
+   */
+  onScreenState?: ((state: SharedListState) => void) | undefined;
 }
 export function CollectionView({
   definition,
+  title = definition.label,
   source,
   mode = 'dark',
   summarySource,
   enableExperimentalCollectionViews = false,
   recordHref,
+  beside,
   workspace = '',
   savedViews: givenSavedViews,
+  savedViewsStatus = 'ready',
   rowHeight = 'md',
+  onScreenState,
 }: CollectionViewProps) {
   const text = useCollectionText();
   // If no saved views are given, the list offers only the "All" view.
+  // If the given views have no unfiltered view, "All" is added first. The user can return to the unfiltered list.
   const allLabel = text('collection.savedView.all');
-  const savedViews = useMemo<readonly SavedView[]>(
-    () => givenSavedViews ?? [{ id: 'tumu', label: allLabel, query: {} }],
-    [givenSavedViews, allLabel],
-  );
+  const [allView, savedViews] = useMemo<[SavedView, readonly SavedView[]]>(() => {
+    // A server view may already use this ID. Two options never share one ID.
+    let id = 'tumu';
+    while (givenSavedViews?.some((view) => view.id === id)) id += '-';
+    const all: SavedView = { id, label: allLabel, query: {} };
+    if (!givenSavedViews) return [all, [all]];
+    return givenSavedViews.some((view) => Object.keys(view.query).length === 0)
+      ? [all, givenSavedViews]
+      : [all, [all, ...givenSavedViews]];
+  }, [givenSavedViews, allLabel]);
   const rootRef = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(rootRef);
-  // On a phone, "Filter" and "Sort" open their own areas. The list first appears as cards.
+  // On a phone, "Filter" and "Sort" open their own areas.
+  // Table rows are always list items on a phone. There is no sideways scrolling table (CW-P1).
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
-  const [layout, setLayout] = useState<'cards' | 'table'>('cards');
   const filterPanelRef = useRef<HTMLDivElement>(null);
   const sortFieldsRef = useRef<HTMLDivElement>(null);
   const filterFieldsRef = useRef<HTMLDivElement>(null);
@@ -185,30 +227,55 @@ export function CollectionView({
         : { ...requestedQuery, view: 'table' as const },
     [requestedQuery, enableExperimentalCollectionViews],
   );
-  const [draft, setDraft] = useState<{ search: string; base: string }>({
+  // The address only names a view that is not known yet. The query is unknown, so nothing is requested.
+  const waiting = savedViewsStatus === 'loading' && namesOnlySavedView(params);
+  const savedName = params.get('saved');
+  const savedViewMissing =
+    savedViewsStatus !== 'loading' &&
+    Boolean(savedName) &&
+    ![allView, ...savedViews].some((view) => view.id === savedName);
+  // A draft without a base was typed during the wait. It gets its base when the wait ends.
+  const [draft, setDraft] = useState<{ search: string; base: string | null }>({
     search: query.search,
     base: query.search,
   });
-  const search = draft.base === query.search ? draft.search : query.search;
-  const request = useMemo(() => toListRequest(definition, query), [definition, query]);
-  const key = scopedKey(workspace, JSON.stringify(request));
+  if (!waiting && draft.base === null)
+    setDraft({ base: query.search, search: draft.search || query.search });
+  const search = draft.base === null || draft.base === query.search ? draft.search : query.search;
+  const activeView = waiting ? undefined : activeSavedView(query, savedViews);
+  // The request is rebuilt from its text. A new query object with equal content starts no new request.
+  const requestText = JSON.stringify(toListRequest(definition, query));
+  const request = useMemo(() => JSON.parse(requestText) as ListRequest, [requestText]);
+  const key = scopedKey(workspace, requestText);
   const cache = useMemo(
     () => createCollectionCache({ source, definition, workspace }),
     [source, definition, workspace],
   );
   useEffect(() => () => cache.dispose(), [cache]);
+  useEffect(() => {
+    const reload = (deleted?: readonly string[]) => {
+      if (!deleted) cache.refresh();
+    };
+    recordChanges.add(reload);
+    return () => {
+      recordChanges.delete(reload);
+    };
+  }, [cache]);
   const subscribe = useCallback(
-    (listener: () => void) => cache.subscribe(key, request, listener),
-    [cache, key, request],
+    (listener: () => void) => (waiting ? () => undefined : cache.subscribe(key, request, listener)),
+    [cache, key, request, waiting],
   );
-  const snapshot = useCallback(() => cache.snapshot(key), [cache, key]);
+  const snapshot = useCallback(
+    () => (waiting ? undefined : cache.snapshot(key)),
+    [cache, key, waiting],
+  );
   const current = useSyncExternalStore(subscribe, snapshot, () => undefined);
   const summaryRequest = useMemo(
     () =>
-      query.view === 'pivot' || query.view === 'report'
+      !waiting && (query.view === 'pivot' || query.view === 'report')
         ? toGroupSummaryRequest(definition, query)
         : undefined,
-    [definition, query],
+    [definition, query, waiting],
   );
   const summary = useGroupSummary(summarySource, summaryRequest, workspace);
   const [selection, setSelection] = useState<{
@@ -231,6 +298,7 @@ export function CollectionView({
   const titleId = useId();
   const contentId = useId();
   const selectId = useId();
+  const bulkNoteId = useId();
   const filterPanelId = useId();
   const filterFieldsId = useId();
   const sortFieldsId = useId();
@@ -280,10 +348,15 @@ export function CollectionView({
     setSelection({ key: scope, names: failed, source, definition });
     // If no records remain, the selection bar closes. Focus returns to the select button.
     if (!failed.length) focusSelect.current = true;
-    if (deleted) cache.refresh();
+    if (deleted) {
+      cache.refresh();
+      const gone = names.filter((name) => !failed.includes(name));
+      recordChanges.forEach((tell) => tell(gone));
+    }
   }
-  function navigate(next: CollectionQuery) {
-    setDraft({ base: next.search, search: next.search });
+  function navigate(next: Partial<CollectionQuery>) {
+    const base = next.search ?? query.search;
+    setDraft({ base, search: base });
     setParams(writeQuery(params, next));
   }
   function update(patch: Partial<CollectionQuery>) {
@@ -291,8 +364,29 @@ export function CollectionView({
     const custom = ['search', 'sort', 'direction', 'filter', 'value'].some(
       (field) => field in patch,
     );
-    navigate({ ...query, page: 1, ...(custom ? { saved: '' } : {}), ...patch });
+    // Otherwise the other fields stay as they are. So a view that is not known yet still applies later.
+    // A view that is missing or could not be read leaves the address. The page number is not its own.
+    const saved = savedViewsStatus === 'loading' ? (savedName ?? '') : query.saved;
+    navigate({ ...(custom ? { ...query, saved: '' } : { saved }), page: 1, ...patch });
   }
+  const ime = useImeSearch((value) => update({ search: value }));
+  const { pathname } = useLocation();
+  // `selected` is a new array on every render. Its content is the dependency.
+  const selectionKey = selected.join('\n');
+  const shareSelection = useMemo(
+    () => (selectionKey ? selectionKey.split('\n') : []),
+    [selectionKey],
+  );
+  const shareState = useMemo(
+    () =>
+      onScreenState && page
+        ? listShareState(pathname, definition, query, page, shareSelection)
+        : undefined,
+    [onScreenState, page, pathname, definition, query, shareSelection],
+  );
+  useEffect(() => {
+    if (shareState) onScreenState?.(shareState);
+  }, [shareState, onScreenState]);
   const HeavyView = query.view === 'table' ? undefined : heavyViews[query.view];
   const activeFilter = definition.columns.find((field) => field.fieldname === query.filter);
   const activeFilterValue =
@@ -325,7 +419,7 @@ export function CollectionView({
   const filterFields = definition.columns.filter(
     (field) => field.filterable && field.choices.length > 0,
   );
-  const showCards = narrow && layout === 'cards';
+  const showCards = narrow;
   const filtersHidden = narrow && !filterOpen;
   const sortHidden = narrow && !sortOpen;
   return (
@@ -339,9 +433,11 @@ export function CollectionView({
       <section aria-labelledby={titleId}>
         <header className="collection-header">
           <div>
-            <p className="collection-eyebrow">Kayıtlar</p>
-            <h2 id={titleId}>{definition.label}</h2>
-            {definition.sensitivity === 'restricted' && <p>Hassas kayıtlar</p>}
+            <p className="collection-eyebrow">{text('collection.header.eyebrow')}</p>
+            <h2 id={titleId}>{title}</h2>
+            {definition.sensitivity === 'restricted' && (
+              <p>{text('collection.header.restricted')}</p>
+            )}
           </div>
         </header>
         <div className="collection-viewbar" data-collection-part="views">
@@ -353,26 +449,40 @@ export function CollectionView({
                   type="radio"
                   name={titleId + '-saved'}
                   value={view.id}
-                  checked={isSavedViewActive(query, view)}
+                  checked={view === activeView}
                   onChange={() => {
-                    navigate(applySavedView(query, view));
+                    const next = applySavedView(query, view);
+                    // Leaving the wait gives up the named view, so no view name stays in the address.
+                    navigate(waiting && view === allView ? { ...next, saved: '' } : next);
                   }}
                 />
                 <span>{view.label}</span>
               </label>
             ))}
           </fieldset>
+          {savedName && (
+            <p role="status" className="collection-saved-status">
+              {savedViewMissing &&
+                text(
+                  savedViewsStatus === 'error'
+                    ? 'collection.savedView.failed'
+                    : 'collection.savedView.missing',
+                )}
+            </p>
+          )}
           {(!narrow || enableExperimentalCollectionViews) && (
             <label className="collection-view-type">
               <span>{text('collection.viewType.label')}</span>
               <Select
                 aria-label={text('collection.viewType.label')}
                 value={query.view}
-                options={
-                  enableExperimentalCollectionViews
-                    ? collectionViewOptions
-                    : collectionViewOptions.filter((option) => option.value === 'table')
-                }
+                options={(enableExperimentalCollectionViews
+                  ? collectionViewOptions
+                  : collectionViewOptions.filter((option) => option.value === 'table')
+                ).map((option) => ({
+                  value: option.value,
+                  label: text(`collection.viewType.option.${option.value as ViewType}`),
+                }))}
                 onChange={(view: ViewType) => {
                   update({ view, page: query.page });
                 }}
@@ -400,7 +510,7 @@ export function CollectionView({
             )}
             {narrow && (
               <Button
-                icon={<SortAscending aria-hidden />}
+                icon={<SortAscending aria-hidden {...rtlIconProps('SortAscending')} />}
                 aria-expanded={sortOpen}
                 aria-controls={sortFieldsId}
                 onClick={() => {
@@ -414,6 +524,7 @@ export function CollectionView({
               <Button
                 id={selectId}
                 aria-pressed={selecting}
+                aria-describedby={selecting ? bulkNoteId : undefined}
                 onClick={() => {
                   // When the mode closes, the selection is cleared too.
                   if (selecting) setSelection({ key: scope, names: [], source, definition });
@@ -421,16 +532,6 @@ export function CollectionView({
                 }}
               >
                 {text('collection.toolbar.select')}
-              </Button>
-            )}
-            {narrow && query.view === 'table' && (
-              <Button
-                aria-pressed={layout === 'table'}
-                onClick={() => {
-                  setLayout(layout === 'table' ? 'cards' : 'table');
-                }}
-              >
-                {text('collection.toolbar.table')}
               </Button>
             )}
           </div>
@@ -444,7 +545,7 @@ export function CollectionView({
               <p role="status" className="collection-filter-count">
                 {activeTags.length
                   ? text('collection.filters.activeCount', { count: activeTags.length })
-                  : text('collection.filters.none')}
+                  : !waiting && text('collection.filters.none')}
               </p>
               {activeTags.length > 0 && (
                 <>
@@ -475,10 +576,11 @@ export function CollectionView({
             </div>
             <form
               role="search"
+              {...ime.composition}
               className="collection-search"
               onSubmit={(event) => {
                 event.preventDefault();
-                update({ search });
+                if (!ime.composing.current) update({ search });
               }}
             >
               <label className="collection-grow">
@@ -488,7 +590,7 @@ export function CollectionView({
                   value={search}
                   maxLength={200}
                   onChange={(event) => {
-                    setDraft({ base: query.search, search: event.target.value });
+                    setDraft({ base: waiting ? null : query.search, search: event.target.value });
                   }}
                 />
               </label>
@@ -511,7 +613,7 @@ export function CollectionView({
                   value={query.sort}
                   options={definition.columns.map((field) => ({
                     value: field.fieldname,
-                    label: field.label,
+                    label: fieldLabel(field, text),
                   }))}
                   onChange={(sort: string) => {
                     update({ sort });
@@ -564,6 +666,7 @@ export function CollectionView({
           {selecting && query.view === 'table' && (
             <BulkActions
               selected={selected}
+              noteId={bulkNoteId}
               onClear={() => {
                 setSelection({ key: scope, names: [], source, definition });
                 document.getElementById(selectId)?.focus();
@@ -602,7 +705,9 @@ export function CollectionView({
                   <HeavyView definition={definition} rows={page.data} summary={summary} />
                 ) : showCards ? (
                   <CardView
+                    beside={beside}
                     definition={definition}
+                    title={title}
                     rows={page.data}
                     recordHref={recordHref}
                     selecting={selecting}
@@ -614,6 +719,7 @@ export function CollectionView({
                 ) : (
                   <TableView
                     definition={definition}
+                    title={title}
                     rows={page.data}
                     recordHref={recordHref}
                     selecting={selecting}
@@ -627,8 +733,8 @@ export function CollectionView({
             </ViewBoundary>
           )}
         </div>
-        <nav aria-label="Kayıt sayfaları" className="collection-pagination">
-          <p>{query.page}. sayfa.</p>
+        <nav aria-label={text('collection.pagination.label')} className="collection-pagination">
+          <p>{text('collection.pagination.current', { page: query.page })}</p>
           <div className="collection-page-actions" hidden={!settled}>
             <Button
               disabled={query.page <= 1}
@@ -636,7 +742,7 @@ export function CollectionView({
                 update({ page: query.page - 1 });
               }}
             >
-              Önceki sayfa
+              {text('collection.pagination.previous')}
             </Button>
             <Button
               disabled={!page?.hasNextPage}
@@ -644,13 +750,13 @@ export function CollectionView({
                 update({ page: query.page + 1 });
               }}
             >
-              Sonraki sayfa
+              {text('collection.pagination.next')}
             </Button>
           </div>
           <label>
-            <span>Sayfadaki kayıt sayısı</span>
+            <span>{text('collection.pagination.size')}</span>
             <Select
-              aria-label="Sayfadaki kayıt sayısı"
+              aria-label={text('collection.pagination.size')}
               value={query.size}
               options={[10, 20, 50].map((value) => ({ value, label: String(value) }))}
               onChange={(size: number) => {

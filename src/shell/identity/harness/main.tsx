@@ -18,12 +18,14 @@ const root = document.getElementById('root');
 if (!root) throw new Error('Missing test root');
 
 createRoot(root).render(
-  <AppProviders initialThemeChoice={theme}>
+  <AppProviders initialLanguage="tr" initialThemeChoice={theme}>
     <MemoryRouter>
       <ViewDataProvider
         value={{
+          ...(params.get('search') === 'on' ? { search: { search: async () => [] } } : {}),
           workspaces: { current: 'example', items: [{ id: 'example', name: tenant }] },
           modules: { tenant: 'example.test', user: 'example', mode },
+          testSite: false,
           navigation: {
             loadSidebars: async () => [],
             loadReadable: async () => new Set(['Leave Application']),

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { cspViolations, servePanelCsp } from '../../../tests/setup/panel-csp';
 import { expect, test } from '../../../tests/setup/playwright-fixtures';
 
 /**
@@ -30,7 +31,8 @@ test.describe('kayıt sayfası: bağlantı alanı', () => {
 
   test('salt okunur bağlantı hedef kaydı açar; klavyeyle Enter çalışır', async ({ page }) => {
     await openRecord(page);
-    const link = page.getByRole('link', { name: 'ORNEK-0002' });
+    // On a wide screen the list beside the record (VIEW-13) has its own ORNEK-0002 link.
+    const link = page.locator('.rv-root').getByRole('link', { name: 'ORNEK-0002' });
     await expect(link).toBeVisible();
     await link.focus();
     await page.keyboard.press('Enter');
@@ -70,34 +72,7 @@ test.describe('CSP nonce', () => {
   test('sunucu nonce verince çalışma anındaki stil öğeleri CSP kuralını bozmaz', async ({
     page,
   }) => {
-    const nonce = 'ornekNonce123';
-    // The style and script part of the backend's /panel policy (backend shell/headers.py, panel_csp).
-    const policy = `script-src 'self'; style-src 'self' 'nonce-${nonce}'`;
-    await page.route(
-      (url) => url.pathname === RECORD || url.pathname === encodeURI(RECORD),
-      async (route) => {
-        const response = await route.fetch();
-        const html = (await response.text()).replace(
-          '<head>',
-          `<head><meta property="csp-nonce" nonce="${nonce}">`,
-        );
-        await route.fulfill({
-          response,
-          body: html,
-          headers: { ...response.headers(), 'content-security-policy': policy },
-        });
-      },
-    );
-    await page.addInitScript(() => {
-      const list: string[] = [];
-      (window as unknown as { __csp: string[] }).__csp = list;
-      document.addEventListener('securitypolicyviolation', (event) => {
-        const target = event.target instanceof Element ? event.target : null;
-        list.push(
-          `${event.violatedDirective} ${event.blockedURI} ${target?.getAttribute('name') ?? target?.tagName ?? ''}`,
-        );
-      });
-    });
+    await servePanelCsp(page);
     await openRecord(page);
     // The dropdown adds new style elements at runtime. The dropdown is opened with the keyboard.
     await page.getByRole('combobox', { name: /İlgili kayıt/ }).focus();
@@ -105,12 +80,7 @@ test.describe('CSP nonce', () => {
     await expect(
       page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)').first(),
     ).toBeVisible();
-    const violations = await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp);
-    // The only known gap: antd TextArea (rc-textarea) writes an inline `style` attribute to a hidden
-    // box to measure height. The backend policy blocks this. The visible box still gets
-    // its height; the measurement may drift. The decision is backend work (noted in the status report).
-    const known = 'style-src-attr inline hiddenTextarea';
-    expect(violations.filter((v) => v !== known)).toEqual([]);
+    expect(await cspViolations(page)).toEqual([]);
     // The style really was applied: the antd button received its own class's style.
     const unstyled = await page.evaluate(
       () => [...document.querySelectorAll('style')].filter((s) => !s.nonce).length,

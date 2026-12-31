@@ -3,7 +3,7 @@
  */
 import type { Icon } from '@phosphor-icons/react';
 
-import type { AppLanguage } from '@/app/locale';
+import type { AppLanguage, MessageKey } from '@/app/locale';
 import {
   Calculator,
   CheckSquare,
@@ -25,7 +25,9 @@ export interface NavLeaf {
   id: string;
   label: string;
   /** The label in each language. Without it, `label` is shown in every language (AJA-3611). */
-  labels?: Readonly<Partial<Record<AppLanguage, string>>>;
+  labels?: Readonly<Record<AppLanguage, string>>;
+  /** Catalogue key of the label (CW-P2). It wins over `labels`. */
+  labelKey?: MessageKey;
   to: string;
   icon: Icon;
   badge?: number;
@@ -33,6 +35,8 @@ export interface NavLeaf {
   badgeLabel?: string;
   /** The link starts a task, for example a new request. It is never marked as the current page. */
   action?: boolean;
+  /** A page outside the panel, on the same site. The browser loads it in full; the router does not. */
+  external?: boolean;
   /** DocType names read by the page the link opens. See `permittedNav`. */
   requires?: readonly string[];
   /** If one of these types is readable, the link is hidden. See `permittedNav`. */
@@ -43,6 +47,8 @@ export interface NavGroup {
   kind: 'group';
   id: string;
   label: string;
+  /** First URL segment of the group's lists. Sample groups have none. */
+  module?: string;
   icon: Icon;
   badge?: number;
   children: NavLeaf[];

@@ -10,12 +10,24 @@
   padding: 0;
   border: 0;
 }
+.billing-field .ant-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.billing-field .atonota-radio.ant-radio-wrapper {
+  margin-inline-end: 0;
+  max-inline-size: 100%;
+}
+.billing-field :is(.atonota-select.ant-select, .atonota-number.ant-input-number) {
+  inline-size: 100%;
+}
 .billing-field label,
 .billing-field legend,
 .billing-error,
 .billing-muted,
 .billing-summary dd,
-.billing-terms h3,
 .billing-terms-body {
   /* Long words wrap only when they do not fit a line. Short words are never split. */
   overflow-wrap: break-word;
@@ -30,6 +42,7 @@
 }
 /* The error does not rely on colour: the text and the bold weight are enough. */
 .billing-error {
+  margin: 0;
   color: var(--module-text);
   font-weight: 600;
 }
@@ -50,11 +63,152 @@
 .billing-summary dd {
   margin: 0;
 }
-.billing-terms h3 {
-  margin: 0;
-  font-size: var(--module-font);
-}
 .billing-terms-body {
   margin: 0;
   white-space: pre-line;
+}
+
+/* Invoices (CW-P34). Phone first: a list of rows. A wide screen gets a table. */
+.billing-invoice-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.billing-invoice-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-xxs) var(--space-sm);
+  width: 100%;
+  min-height: var(--hit-target);
+  padding: var(--space-sm) 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-bottom: thin solid var(--module-line);
+  cursor: pointer;
+}
+.billing-invoice-row > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.billing-invoice-row > svg {
+  align-self: center;
+}
+.billing-invoice-name {
+  font-weight: var(--font-weight-md);
+}
+.billing-invoice-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.billing-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--table-col-min-title)), 1fr));
+  gap: var(--space-sm) var(--space-md);
+  margin: 0;
+  min-width: 0;
+}
+.billing-details > div {
+  min-width: 0;
+}
+.billing-details dt {
+  /* The sheet is outside the module frame, so the shared colour token is used. */
+  color: var(--color-text-secondary);
+}
+.billing-details dd {
+  margin: 0;
+  overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
+}
+.billing-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.billing-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.billing-table th,
+.billing-table td {
+  min-width: var(--table-col-min-text);
+  padding: var(--space-xs) var(--space-sm);
+  text-align: start;
+  vertical-align: middle;
+  border-bottom: thin solid var(--module-line);
+}
+.billing-table th[scope='row'] {
+  min-width: var(--table-col-min-title);
+  font-weight: var(--font-weight-md);
+}
+.billing-table .billing-number {
+  min-width: var(--table-col-min-number);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.billing-table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.billing-invoice-amount-label {
+  color: var(--module-muted);
+}
+
+/* Payments (CW-P36). Cards and consents reuse the invoice list rows. */
+.billing-payments,
+.billing-payments h2 {
+  scroll-margin-block-start: var(--space-md);
+}
+/* Parts stand further from each other than the items inside one part. */
+.module-stack:is(.billing-page, .billing-payments) {
+  gap: var(--space-xl);
+}
+/* With larger text a label wraps and its button grows. */
+:is(.billing-payments, .billing-table-actions) .atonota-button {
+  height: auto;
+  min-height: var(--btn-h-md);
+  max-width: 100%;
+  white-space: normal;
+}
+/* Another action runs. The button waits but keeps the focus. */
+:is(.billing-payments, .billing-table-actions) .atonota-button[aria-disabled='true'] {
+  color: var(--ant-color-text-disabled);
+  cursor: not-allowed;
+}
+/* The focused title stops well above the bottom bar, so its focus line and first rows are seen. */
+.billing-payments h2:focus {
+  scroll-margin-block-end: 50dvh;
+}
+/* An empty live region takes no gap in the column. */
+.billing-result:empty {
+  margin-block-end: calc(var(--module-gap) * -1);
+}
+.billing-transfer {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.billing-transfer > summary {
+  min-height: var(--hit-target);
+  padding-block: var(--space-sm);
+  font-weight: var(--font-weight-md);
+  cursor: pointer;
+}
+.billing-number-text {
+  font-variant-numeric: tabular-nums;
+}
+/* The date goes under the text, so neither splits a word on a narrow screen. */
+.billing-static-row {
+  grid-template-columns: minmax(0, 1fr);
+  cursor: auto;
 }
