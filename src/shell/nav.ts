@@ -7,7 +7,7 @@
  *
  * Sample groups (`sampleNav`) appear only on the test page. The live menu has no made-up counts.
  */
-import { FileText, Rows } from '@phosphor-icons/react';
+import { FileText, Rows, SquaresFour } from '@phosphor-icons/react';
 
 import {
   applyTenantTerms,
@@ -31,7 +31,7 @@ import { menuGroups } from './menu-groups';
 import { routes } from './paths';
 import { menuEntries, routeRegistry } from './routes';
 import type { NavEntry, NavGroup, NavLeaf } from './sampleData';
-import type { ShellSidebar } from './view-data';
+import type { ModuleScreen, ShellSidebar } from './view-data';
 
 /** Menu links from the route registry. `menuEntries` removes the test pages. */
 /** Module path and the DocType names that need read permission. Source: `src/modules/registry.ts`. */
@@ -129,12 +129,36 @@ export function navFromSidebars(sidebars: readonly ShellSidebar[]): NavGroup[] {
   }));
 }
 
-/** Live menu: route links and server groups. Both pass through the permission filter. */
+const panelPaths = new Set(routeRegistry.map((r) => r.path));
+
+/**
+ * Menu links of module screens (CW-P80). The server already filtered them by permission.
+ * A screen never takes over a panel route; the first screen with a path wins.
+ */
+export function navFromModuleScreens(screens: readonly ModuleScreen[]): NavLeaf[] {
+  const taken = new Set(panelPaths);
+  return screens.flatMap((s): NavLeaf[] => {
+    if (taken.has(s.route)) return [];
+    taken.add(s.route);
+    return [
+      {
+        kind: 'link',
+        id: `screen-${s.app}-${s.id}`,
+        label: s.title,
+        to: s.route,
+        icon: SquaresFour,
+      },
+    ];
+  });
+}
+
+/** Live menu: route links, module screens and server groups. All pass through the permission filter. */
 export function buildShellNav(
   groups: readonly NavGroup[],
   readable: ReadonlySet<string>,
+  screens: readonly NavLeaf[] = [],
 ): NavEntry[] {
-  return permittedNav([...routeNav, ...groups], readable);
+  return permittedNav([...routeNav, ...screens, ...groups], readable);
 }
 
 export interface NavigationSection {
