@@ -253,7 +253,11 @@ export const collectionRoutes: RouteEntry[] = [
     path: '/:module/:doctype/:name',
     label: 'Kayıt',
     icon: FileText,
-    load: () => import('./pages/RecordPage'),
+    // Keep the registry and its page loaders out of the record views chunk.
+    load: async () => {
+      const { default: RecordPage } = await import('./pages/RecordPage');
+      return { default: () => createElement(RecordPage, { modules: moduleRegistrations }) };
+    },
   },
 ];
 
