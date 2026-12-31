@@ -17,6 +17,8 @@ import { useLocation } from 'react-router-dom';
 import { isReducedDataActive } from '@/adaptive/reduced-data';
 import { useMessage } from '@/app/locale';
 import { ThemeModeContext } from '@/app/theme-mode';
+import { setShownPage } from '@/app/locale/messages';
+import { danger } from '@/design';
 import { readableTextOn } from '@/design';
 import { ShellAccessContext } from '../access';
 import { DisplayNamesContext } from '../display-names';
@@ -108,6 +110,8 @@ function useThemeVars(): CSSProperties {
     '--shell-warn': token.colorWarning,
     '--shell-err': token.colorError,
     '--shell-err-bg': token.colorErrorBg,
+    // Error text on the panel. antd's raw error colour gives about 3.3:1; this one gives 4.5:1 (CW-P20).
+    '--shell-err-ink': danger[dark ? 'dark' : 'light'].color,
     '--shell-test-bg': token.colorWarningBg,
     '--shell-live-bg': token.colorSuccessBg,
     '--shell-mono': token.fontFamilyCode,
@@ -223,6 +227,9 @@ export function AppShell({ children, assistant }: AppShellProps) {
     demo,
     operatorMode,
   } = useShellNav();
+  const { pathname } = useLocation();
+  // CW-P20: texts rendered below are tied to this page. The report form lists only them.
+  setShownPage(pathname);
   // The retry button goes away when the products arrive. Focus on it then moves to the page.
   const retryPressed = useRef(false);
   useLayoutEffect(() => {
@@ -337,7 +344,6 @@ export function AppShell({ children, assistant }: AppShellProps) {
   const helpModal = helpOpen && helpMode === 'drawer' && helpPanel !== null;
 
   // On page change the panel drops the old field's help and returns to the page help.
-  const { pathname } = useLocation();
   const [helpPath, setHelpPath] = useState(pathname);
   if (helpPath !== pathname) {
     setHelpPath(pathname);

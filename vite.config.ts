@@ -191,10 +191,10 @@ export default defineConfig(({ mode }) => {
                       test: /src\/modules\/(?:administration|identity)\//,
                       includeDependenciesRecursively: false,
                     },
-                    // Small data hooks that every shell page reads.
+                    // The shell and translation report share controls, help markers and data hooks.
                     {
-                      name: 'shell-data',
-                      test: /src\/shell\/view-data\//,
+                      name: 'shared-controls',
+                      test: /src\/(?:components\/controls\/|shell\/(?:help\/(?:HelpMarker|context)\.|view-data\/))/,
                       includeDependenciesRecursively: false,
                     },
                   ]),

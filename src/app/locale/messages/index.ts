@@ -1,9 +1,15 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-import { FALLBACK_LANGUAGE, SUPPORTED_LANGUAGES, type AppLanguage } from '../language';
+import {
+  FALLBACK_LANGUAGE,
+  FINNISH_TEST_TAG,
+  SUPPORTED_LANGUAGES,
+  type AppLanguage,
+} from '../language';
 import {
   useCatalogSiteUrl,
   useLanguage,
+  useLocale,
   useRequestedLocaleTag,
   useTenantTerms,
 } from '../language-context';
@@ -18,6 +24,11 @@ import {
   type Catalog,
   type MessageValues,
 } from './format-message';
+import {
+  createMissingKeyLog,
+  startMissingKeyReporter as listenForPageClose,
+  type MissingKeyReporterOptions,
+} from './missing-keys';
 import { startPseudoLocale } from './pseudo-runtime';
 import {
   clearCatalogErrors,
@@ -45,6 +56,8 @@ import {
 export { formatMessage, messageArguments, MessageFormatError } from './format-message';
 export type { MessageKey } from './en-GB';
 export type { MessageValues } from './format-message';
+export { MISSING_KEYS_PATH, createMissingKeyLog } from './missing-keys';
+export type { MissingKeyEntry, MissingKeyLog, MissingKeyReporterOptions } from './missing-keys';
 export {
   applyTenantTerms,
   applyTermsToRecord,
@@ -86,6 +99,14 @@ const BUNDLED_LOADERS: Readonly<Record<string, () => Promise<Catalog<MessageKey>
     Promise.all([import('./en-GB'), DEMO_TEXT ? import('./demo-en-GB') : null]).then(([m, demo]) =>
       demo ? { ...m.enGB, ...demo.demoEnGB } : m.enGB,
     ),
+  ...(import.meta.env.MODE === 'e2e'
+    ? {
+        [FINNISH_TEST_TAG]: async () => {
+          const { finnishCatalog } = await import('./e2e-catalogs');
+          return finnishCatalog(await loadBundledCatalog(SOURCE_CATALOG));
+        },
+      }
+    : {}),
   [TR_CATALOG]: () =>
     Promise.all([import('./tr'), DEMO_TEXT ? import('./demo-tr') : null]).then(([m, demo]) =>
       demo ? { ...m.tr, ...demo.demoTr } : m.tr,
@@ -147,6 +168,10 @@ export function getActiveTenantTerms(): TenantTerms | null {
 
 export function setActiveCatalogSiteUrl(siteUrl: string | undefined): void {
   if (activeSiteUrl === siteUrl) return;
+  if (activeSiteUrl) {
+    missingKeys.clear();
+    recent.clear();
+  }
   activeSiteUrl = siteUrl;
 }
 
@@ -243,10 +268,84 @@ export async function syncServerCatalog(
  */
 export function resetRuntimeCatalogOverrides(): void {
   activeTenantTerms = null;
-  activeSiteUrl = undefined;
+  setActiveCatalogSiteUrl(undefined);
   clearServerBundles();
   clearCatalogErrors();
   notifyCatalogListeners();
+}
+
+/**
+ * Keys that fell back to the source catalogue in this page visit (CW-P20).
+ * The log holds only the key, the language tag and the count.
+ */
+const missingKeys = createMissingKeyLog();
+
+/**
+ * Sends the missing key counts in one beacon request when the page closes (CW-P20).
+ * `url` is the full endpoint address: the site origin and `MISSING_KEYS_PATH`.
+ * Returns the function that stops listening.
+ */
+export function startMissingKeyReporter(
+  url: string,
+  options?: MissingKeyReporterOptions,
+): () => void {
+  return listenForPageClose(missingKeys, url, options);
+}
+
+/** A text shown on screen, with its key and language. The wrong translation report uses it. */
+export interface ShownMessage {
+  key: MessageKey;
+  locale: string;
+  text: string;
+}
+
+let shownPage = '';
+
+/**
+ * Sets the page that shows the texts rendered from now on. The shell calls it on every render,
+ * before its children render. So a text is tied to the page where the user saw it.
+ */
+export function setShownPage(path: string) {
+  if (shownPage !== path) recent.clear();
+  shownPage = path;
+}
+
+/** How many recently shown texts are kept. Older texts drop out first. */
+const RECENT_LIMIT = 200;
+const recent = new Map<string, ShownMessage>();
+
+function remember(shown: ShownMessage) {
+  recent.delete(shown.key);
+  recent.set(shown.key, shown);
+  if (recent.size > RECENT_LIMIT) {
+    const oldest = recent.keys().next().value;
+    if (oldest !== undefined) recent.delete(oldest);
+  }
+  return shown.text;
+}
+
+/** Only offer messages from this page and language. */
+export function recentMessages(locale: string, page = shownPage): ShownMessage[] {
+  return page === shownPage
+    ? [...recent.values()].reverse().filter((item) => item.locale === locale)
+    : [];
+}
+
+/** FNV-1a 32-bit hash. It is short and stable, not a security hash. */
+function fnv1a(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/** Use the published version for server translations and a content hash for bundled text. */
+export function catalogVersion(locale: string): string {
+  const bundle = getCachedServerBundle(activeSiteUrl, locale);
+  if (bundle && Object.keys(bundle.messages).length) return bundle.version;
+  return fnv1a(JSON.stringify(CATALOGS[locale] ?? CATALOGS[SOURCE_CATALOG] ?? {}));
 }
 
 /**
@@ -294,6 +393,7 @@ export function variantChainFor(requestedLocale: string): string[] {
 interface ResolveContext {
   readonly requestedLocale: string;
   readonly formatLocale: string;
+  readonly fallbackLocale: string;
   readonly siteUrl?: string | undefined;
   readonly terms?: TenantTerms | null | undefined;
 }
@@ -304,7 +404,11 @@ export function useMessageTemplate(key: MessageKey): string {
   const requestedLocale = useRequestedLocaleTag() || formatLocale;
   const terms = useTenantTerms() ?? activeTenantTerms;
   const siteUrl = useCatalogSiteUrl() ?? activeSiteUrl;
-  return resolveLayeredMessage({ requestedLocale, formatLocale, terms, siteUrl }, key, null);
+  return resolveLayeredMessage(
+    { requestedLocale, formatLocale, fallbackLocale: SOURCE_CATALOG, terms, siteUrl },
+    key,
+    null,
+  );
 }
 
 function resolveLayeredMessage(
@@ -328,12 +432,15 @@ function resolveLayeredMessage(
     }
   }
   const chain = variantChainFor(ctx.requestedLocale);
+  const { fallbackLocale } = ctx;
   const allowTerms = !isCriticalMessageKey(key) && Boolean(ctx.terms?.overrides.length);
   const areaContext = key.split('.')[0] ?? null;
 
   const sourceBundled = bundledCatalogs[SOURCE_CATALOG];
   const targetCatalogName = catalogNameFor(ctx.requestedLocale);
   const targetBundled = targetCatalogName ? bundledCatalogs[targetCatalogName] : undefined;
+  const targetCatalogReady =
+    targetCatalogName !== undefined ? targetBundled !== undefined : sourceBundled !== undefined;
   const englishSourceText = sourceBundled?.[key];
   const glossary =
     allowTerms && sourceBundled && targetBundled
@@ -384,7 +491,16 @@ function resolveLayeredMessage(
       if (typeof rawMessage !== 'string' || rawMessage.trim() === '') continue;
       try {
         const formatted = render(renderLocale, rawMessage, transformPart);
-        if (formatted.trim() !== '') return formatted;
+        if (formatted.trim() !== '') {
+          if (
+            candidateTag === SOURCE_CATALOG &&
+            fallbackLocale !== SOURCE_CATALOG &&
+            targetCatalogReady
+          ) {
+            missingKeys.record(fallbackLocale, key, shownPage);
+          }
+          return formatted;
+        }
       } catch (error) {
         if (!(error instanceof MessageFormatError)) throw error;
       }
@@ -401,21 +517,33 @@ function resolveLayeredMessage(
 
 /** Translates and formats a message in a language. Components use `useMessage()` instead. */
 export function translate(language: AppLanguage, key: MessageKey, values?: MessageValues): string {
+  return translateIn(catalogOf(language), key, values);
+}
+
+/**
+ * Translates a message for a full locale tag. Example: `fi-FI`, `tr-TR`.
+ * If the tag has no catalogue or the catalogue misses the key, the `en-GB` text is shown
+ * and the key is counted with the tag (CW-P20).
+ */
+export function translateIn(locale: string, key: MessageKey, values?: MessageValues): string {
   if (pseudo) return pseudo.translate(key, values);
-  const formatLocale = catalogOf(language);
-  if (!bundledCatalogs[formatLocale]) {
-    void loadBundledCatalog(formatLocale);
+  const formatLocale = catalogNameFor(locale) ?? locale;
+  const loaderName = catalogNameFor(locale) ?? SOURCE_CATALOG;
+  if (!bundledCatalogs[loaderName]) {
+    void loadBundledCatalog(loaderName);
   }
-  return resolveLayeredMessage(
+  const text = resolveLayeredMessage(
     {
-      requestedLocale: formatLocale,
+      requestedLocale: locale,
       formatLocale,
+      fallbackLocale: locale,
       siteUrl: activeSiteUrl,
       terms: activeTenantTerms,
     },
     key,
     values,
   );
+  return remember({ key, locale, text });
 }
 
 /**
@@ -425,6 +553,7 @@ export function translate(language: AppLanguage, key: MessageKey, values?: Messa
  */
 export function useMessage(): (key: MessageKey, values?: MessageValues) => string {
   const language = useLanguage();
+  const uiLocale = useLocale();
   const requestedTag = useRequestedLocaleTag();
   const terms = useTenantTerms();
   const siteUrl = useCatalogSiteUrl();
@@ -440,20 +569,31 @@ export function useMessage(): (key: MessageKey, values?: MessageValues) => strin
       if (!bundledCatalogs[formatLocale]) {
         void loadBundledCatalog(formatLocale);
       }
-      const formatted = resolveLayeredMessage(
+      const text = resolveLayeredMessage(
         {
-          requestedLocale: requestedTag || formatLocale,
+          requestedLocale: requestedTag || uiLocale || formatLocale,
           formatLocale,
+          fallbackLocale: uiLocale,
           siteUrl: siteUrl ?? activeSiteUrl,
           terms: terms ?? activeTenantTerms,
         },
         key,
         values,
       );
+      remember({ key, locale: uiLocale, text });
       return translateModeActive && typeof document !== 'undefined'
-        ? markMessageWithKey(key, formatted)
-        : formatted;
+        ? markMessageWithKey(key, text)
+        : text;
     },
-    [requestedTag, terms, siteUrl, snapshot, formatLocale, translateModeActive, translateRevision],
+    [
+      uiLocale,
+      requestedTag,
+      terms,
+      siteUrl,
+      snapshot,
+      formatLocale,
+      translateModeActive,
+      translateRevision,
+    ],
   );
 }

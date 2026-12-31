@@ -14,6 +14,7 @@ import {
 } from '../../../../scripts/catalog-gate.mjs';
 import { run as syncContracts } from '../../../../contracts/sync.mjs';
 
+import { demoEnGB } from './demo-en-GB';
 import { enGB } from './en-GB';
 import { longestTextLength } from './format-message';
 import { CATALOGS, SOURCE_CATALOG } from './index';
@@ -177,7 +178,8 @@ describe('CW-P23-C karakter sınırı', () => {
   });
 
   it('sınır yalnız kaynakta bulunan anahtar için yazılır', () => {
-    for (const key of Object.keys(MESSAGE_LIMITS)) expect(key in enGB, key).toBe(true);
+    const source = { ...enGB, ...demoEnGB };
+    for (const key of Object.keys(MESSAGE_LIMITS)) expect(key in source, key).toBe(true);
   });
 
   it('gerçek kataloglarda hiçbir çeviri sınırı aşmaz', () => {

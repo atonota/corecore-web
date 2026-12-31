@@ -19,6 +19,7 @@ import {
   type SaveLanguage,
 } from './locale';
 import { readTranslateChoice } from './locale/messages/translate-mode';
+import { MISSING_KEYS_PATH, startMissingKeyReporter } from './locale/messages';
 import { onCatalogRevalidate } from './locale/messages/remote-catalog';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
 import { DEFAULT_TENANT_BRANDING, useSetTenantBranding } from './tenant-branding';
@@ -119,6 +120,7 @@ function UserLanguage({
   );
   useEffect(() => {
     const ctrl = new AbortController();
+    let stopReporter: (() => void) | undefined;
     const refreshTerms = () => {
       if (ctrl.signal.aborted) return;
       void loadUserLocale(session.api, user, ctrl.signal).then((locale) => {
@@ -158,6 +160,12 @@ function UserLanguage({
           // The server's regional density suggestion (CC-P275). The user's own choice still wins.
           setDensityHint(locale.density_hint);
         }
+        // CW-P20: keys that fell back to `en-GB` go to the server in one beacon when the page
+        // closes. Only a server that reports the endpoint gets them. The CSRF token goes along.
+        if (locale?.missingKeyReport)
+          stopReporter = startMissingKeyReporter(`${session.config.siteUrl}${MISSING_KEYS_PATH}`, {
+            csrf: () => session.csrf.get(),
+          });
         // Frappe answers 417 for a missing method. So only a server that reports the endpoint is asked.
         if (locale?.messageCatalog)
           setCatalogSource({
@@ -173,6 +181,7 @@ function UserLanguage({
     return () => {
       ctrl.abort();
       stopListening();
+      stopReporter?.();
       setCatalogSource(null);
       setTerms(null);
       setBranding(DEFAULT_TENANT_BRANDING);

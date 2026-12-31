@@ -3,6 +3,23 @@ import type { Catalog } from './format-message';
 
 /** Turkish texts of the demo pages (CW-P2). See `demo-en-GB.ts`. */
 export const demoTr: Catalog<DemoMessageKey> = {
+  'demo.idempotency.changeElsewhere.action': 'Başka sekmede değiştir',
+  'demo.idempotency.create.action': 'Kayıt aç',
+  'demo.idempotency.create.title': 'Destek kaydı açın',
+  'demo.idempotency.requestCount': 'Gönderilen istek: {count}',
+  'demo.idempotency.title': 'Destek kaydı',
+  'demo.idempotency.update.action': 'Kaydet',
+  'demo.idempotency.update.title': 'Destek kaydını düzenleyin',
+  'modules.plan.demoMarket': 'Pazar',
+  'modules.plan.demoSelectedId': 'Seçilen kimlik:',
+  'modules.plan.demoTitle': 'Plan ayrıntısı denemesi',
+  'localeDemo.amount': 'Tutar',
+  'localeDemo.closes': 'Kapanış',
+  'localeDemo.distance': 'Yol uzaklığı',
+  'localeDemo.draft': 'Taslak',
+  'localeDemo.due': 'Son gün',
+  'localeDemo.intl': 'Biçim dili',
+  'localeDemo.intro': 'Dil değişince yalnız sözcükler değişir. Tutar ve taslağınız aynı kalır.',
   'controlsDemo.card': 'Örnek kart',
   'controlsDemo.dropdown.classic': 'İşlemler',
   'controlsDemo.dropdown.described': 'described',

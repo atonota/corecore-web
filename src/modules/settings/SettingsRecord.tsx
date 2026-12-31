@@ -1,7 +1,7 @@
 import { Alert } from 'antd';
 import { useMemo } from 'react';
 
-import { useLocale } from '@/app/locale/language-context';
+import { PRODUCT_TAGS } from '@/app/locale/language';
 import { useLanguage, useMessage, type MessageKey } from '@/app/locale';
 import { createDocumentRecordAdapter, RecordView } from '@/views/record';
 
@@ -49,7 +49,7 @@ export function SettingsRecord({
 // The two settings pages live in one chunk. Separate chunks needlessly grow the total JS limit.
 export function GeneralPage() {
   const request = useModule()?.client?.consent;
-  const tag = useLocale();
+  const tag = PRODUCT_TAGS[useLanguage()];
   return (
     <>
       {request && <Consent request={request} tag={tag} />}

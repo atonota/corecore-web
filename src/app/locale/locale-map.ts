@@ -31,26 +31,17 @@ export interface LocaleBundle {
   intl: string;
 }
 
-/** Ant Design X's own locale fields. Empty in this release. */
-const X_FIELDS: Record<LocaleTag, Partial<XLocale>> = { 'en-GB': {}, 'tr-TR': {} };
-
-/**
- * The UI's English is British English (AJA-1407).
- * So the `en-GB` language uses the `en-GB` packages.
- * Example: the week starts on Monday, the date is written `27/11/2026`, the clock is 24-hour.
- */
-const ANTD: Record<LocaleTag, AntdLocale> = { 'en-GB': enGB, 'tr-TR': trTR };
-
-/** Day.js locale names. All locales are loaded above. */
-const DAYJS: Record<LocaleTag, string> = { 'en-GB': 'en-gb', 'tr-TR': 'tr' };
+// Test locales share the controls of their catalogue language.
+const ANTD: Record<AppLanguage, AntdLocale> = { en: enGB, tr: trTR };
+const DAYJS: Record<AppLanguage, string> = { en: 'en-gb', tr: 'tr' };
 
 const BUNDLES = Object.fromEntries(
-  UI_LOCALES.map(({ tag }) => [
+  UI_LOCALES.map(({ tag, language }) => [
     tag,
     {
-      antd: ANTD[tag],
-      x: { ...ANTD[tag], ...X_FIELDS[tag] },
-      dayjs: DAYJS[tag],
+      antd: ANTD[language],
+      x: ANTD[language],
+      dayjs: DAYJS[language],
       // The `Intl` tag is the locale tag itself.
       intl: tag,
     },
