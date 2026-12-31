@@ -130,3 +130,23 @@
   min-block-size: 0;
   overflow-y: auto;
 }
+
+/* Keep room for scrollable text when the keyboard leaves little height. */
+@media (max-height: 499px) {
+  .atonota-dialog .atonota-modal {
+    max-inline-size: calc(100vw - 2 * var(--space-xs));
+  }
+
+  .atonota-dialog .atonota-modal .atonota-dialog-content {
+    padding: var(--space-xs);
+  }
+
+  .atonota-dialog .atonota-modal .ant-modal-close {
+    inset-block-start: var(--space-xxs);
+    inset-inline-end: var(--space-xxs);
+  }
+
+  .atonota-dialog .atonota-modal .atonota-dialog-action {
+    padding-inline: var(--space-xs);
+  }
+}

@@ -270,6 +270,11 @@ test.describe('Short height with the phone keyboard open', () => {
     const footer = page.locator(PART.modalFooter);
     await applyPseudoLocale(page, 'long');
     await settle(page);
+    // A collapsed body can still report scrollable overflow. At least one line must be readable.
+    const bodyLines = await page
+      .locator(PART.modalBody)
+      .evaluate((body) => body.clientHeight / Number.parseFloat(getComputedStyle(body).lineHeight));
+    expect(bodyLines, 'the body has room for a line of text').toBeGreaterThanOrEqual(1);
     const last = footer.locator('button').last();
     const box = (await last.boundingBox()) ?? { y: -1, height: 0 };
     expect(box.y, 'last button top is on screen').toBeGreaterThanOrEqual(0);
@@ -290,5 +295,14 @@ test.describe('Short height with the phone keyboard open', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+  });
+
+  test('the demo page fits the width at 200 % text', async ({ page }) => {
+    await openDemo(page);
+    await scaleRootText(page);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 });

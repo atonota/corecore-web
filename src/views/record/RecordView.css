@@ -204,6 +204,11 @@
   overflow: auto;
 }
 
+/* A hidden field has no control to focus. Give its full error message the space below the app bar. */
+.shell[data-layout='compact'] .rv-header[data-text-alert='true'] {
+  position: static;
+}
+
 .shell[data-layout='compact'] .rv-header-top {
   gap: var(--rv-space-xs);
   min-block-size: 0;

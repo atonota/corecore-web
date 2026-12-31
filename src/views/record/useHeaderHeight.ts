@@ -29,18 +29,25 @@ export function isInView(element: Element): boolean {
  * WebKit does not apply the padding to every field. Then the page moves by the covered part.
  * `screen` is the state of the page: the header exists only in some states.
  */
-export function useHeaderHeight(headerRef: RefObject<HTMLElement | null>, screen: string): void {
+export function useHeaderHeight(
+  headerRef: RefObject<HTMLElement | null>,
+  screen: string,
+  textAlert: boolean,
+): void {
   useEffect(() => {
     const header = headerRef.current;
     const root = header?.closest<HTMLElement>('.rv-root');
     if (!header || !root || typeof ResizeObserver === 'undefined') return undefined;
     const page = document.documentElement.style;
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       const gap = parseFloat(getComputedStyle(root).getPropertyValue('--rv-space-md')) || 0;
       // With an open question the header may scroll with the form. Then it covers nothing.
       const sticks = getComputedStyle(header).position === 'sticky';
       page.setProperty(PROPERTY, sticks ? `${header.offsetHeight + gap}px` : '0px');
-    });
+    };
+    // Opening a text alert can unpin the header without changing its size. Measure before focus.
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(header, { box: 'border-box' });
 
     let frame = 0;
@@ -101,5 +108,5 @@ export function useHeaderHeight(headerRef: RefObject<HTMLElement | null>, screen
       document.removeEventListener('keydown', clearPress, true);
       root.removeEventListener('focusin', uncover);
     };
-  }, [headerRef, screen]);
+  }, [headerRef, screen, textAlert]);
 }
