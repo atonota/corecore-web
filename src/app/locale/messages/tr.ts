@@ -1,5 +1,6 @@
 import { moduleMessages } from './modules-tr';
 import { base } from './base-tr';
+import { operatorTr } from './operator-tr';
 import type { Catalog } from './format-message';
 import type { MessageKey } from './en-GB';
 
@@ -9,6 +10,7 @@ import type { MessageKey } from './en-GB';
  */
 export const tr: Catalog<MessageKey> = {
   ...base,
+  ...operatorTr,
   'aiStudio.notConnected.body':
     'Bu panel henüz model geçidine bağlı değil. Bu yüzden asistan yanıt veremez.',
   'aiStudio.notConnected.next': 'Bağlantı kurulunca sohbet bu sayfada açılır.',
@@ -408,6 +410,77 @@ export const tr: Catalog<MessageKey> = {
   'modules.subscription.terms.missing': 'Sözleşme metinleri yok. Ödeme kapalı.',
   'modules.subscription.terms.preliminary': 'Ön bilgilendirme formu',
   'modules.subscription.terms.privacy': 'Aydınlatma metni',
+  'modules.summary.appliesAll': '{doctype} türüne bağlanan bütün kayıt türleri',
+  'modules.summary.appliesIn': 'Geçerli olduğu yer',
+  'modules.summary.appliesOnly': 'Yalnız {doctype} kayıtları',
+  'modules.summary.limitedTo': 'Sınırlandığı kayıt',
+  'modules.summary.missing': 'Henüz seçilmedi',
+  'modules.summary.noOperations': 'Yok. Kural hiçbir işleme izin vermez.',
+  'modules.summary.noOptions': 'Yok',
+  'modules.summary.notFinal':
+    'Bu özet yalnız seçimlerinizi tekrar eder. Kesin erişim kararını kayıtta sunucu verir.',
+  'modules.summary.operations': 'İşlemler',
+  'modules.summary.options': 'Ek seçenekler',
+  'modules.summary.scopeAll': 'Bu türün bütün kayıtları. Sınır yok.',
+  'modules.summary.scopeLimited': 'Sınırlı: {scope}',
+  'modules.summary.state': 'Durum',
+  'modules.summary.title': 'Kaydetmeden önce özet',
+  'modules.users.added': '(yeni)',
+  'modules.users.after': 'Sonra',
+  'modules.users.assignAgain': 'Onayla ve yeniden ata',
+  'modules.users.assignApplied': 'Profil zaten atanmış. İstek yeniden gönderilmedi.',
+  'modules.users.assignCheckAgain': 'Rolleri yeniden oku',
+  'modules.users.assignCheckFailed':
+    'Güncel rolleri okuyamadık. Profil atanmış da olabilir, atanmamış da. Bu yüzden atama kapalı.',
+  'modules.users.assignCheckFailedNext':
+    'Rolleri yeniden okuyun. Denetim başarılı olmadan yeniden atamayın.',
+  'modules.users.assignChecking': 'Kullanıcının güncel rollerini denetliyoruz.',
+  'modules.users.assignClose': 'Kapat',
+  'modules.users.assignForbidden':
+    'Bu kullanıcının rol profilini artık değiştiremezsiniz. Yetkiniz kalkmış olabilir.',
+  'modules.users.assignForbiddenNext':
+    'Pencereyi kapatın. Yetkinizi başka bir yöneticiye denetletin.',
+  'modules.users.assignNotApplied': 'Profil atanmadı. Güncel farkı inceleyin ve yeniden onaylayın.',
+  'modules.users.backToList': 'Listeye dön',
+  'modules.users.backToUsers': 'Kullanıcılar',
+  'modules.users.before': 'Önce',
+  'modules.users.email': 'E-posta (zorunlu)',
+  'modules.users.emailInvalid': 'E-posta adresini kontrol edin.',
+  'modules.users.firstName': 'Ad',
+  'modules.users.invite': 'Davet et',
+  'modules.users.inviteAfter':
+    'Kişi ilk girişten sonra listede görünür. Rol profilini o zaman atayın.',
+  'modules.users.inviteCancel': 'Vazgeç',
+  'modules.users.inviteChanged': 'Davet önizlemeden sonra değişti. Daveti yeniden önizleyin.',
+  'modules.users.inviteConfirm': 'Onayla ve gönder',
+  'modules.users.inviteNote': 'Kişiye bir e-posta gider. Kişi bağlantıyla hesabını açar.',
+  'modules.users.invitePreview': 'Davet şu işlemleri yapacak:',
+  'modules.users.inviteRecipient': 'Davet {email} adresine gider.',
+  'modules.users.inviteRecipientName': 'Ad soyad: {name}',
+  'modules.users.inviteSend': 'Daveti gönder',
+  'modules.users.inviteSent': 'Davet gönderildi.',
+  'modules.users.inviteTitle': 'Kullanıcı davet edin',
+  'modules.users.inviteUnavailable': 'Davet hizmeti şu an çalışmıyor. Daha sonra yeniden deneyin.',
+  'modules.users.lastLogin': 'Son giriş',
+  'modules.users.lastName': 'Soyad',
+  'modules.users.noRoleProfile': 'Rol profili yok',
+  'modules.users.noUsers': 'Henüz kullanıcı yok. İlk kişiyi davet edin.',
+  'modules.users.profileRoles': 'Bu profilin verdiği roller',
+  'modules.users.pronunciation': 'Okunuş',
+  'modules.users.removed': '{role} kalkar.',
+  'modules.users.roleProfile': 'Rol profili',
+  'modules.users.roleProfileAssign': 'Profili ata',
+  'modules.users.roleProfileAssigned': 'Rol profili atandı.',
+  'modules.users.roleProfileChange': 'Rol profilini değiştir',
+  'modules.users.roleProfileHidden': 'Sunucu bu kullanıcının rol profilini göstermiyor.',
+  'modules.users.roleProfileSelect': 'Rol profili seçin',
+  'modules.users.roleProfileSelf':
+    'Kendi rol profilinizi değiştiremezsiniz. Başka bir yönetici değiştirebilir.',
+  'modules.users.statusActive': 'Etkin',
+  'modules.users.statusDisabled': 'Kapalı',
+  'modules.users.unknownRoles': 'Şu anki roller bilinmiyor.',
+  'modules.users.userExists': 'Bu e-posta ile bir kullanıcı zaten var.',
+  'modules.users.userList': 'Kullanıcı listesi',
   'record.assistFieldAction': 'Yardımcıyla yaz',
   'record.attachChooseFile': 'Dosya seç',
   'record.attachChooseImage': 'Görsel seç',
@@ -543,6 +616,9 @@ export const tr: Catalog<MessageKey> = {
   'record.validationMaxLength': '{label} alanı en çok {max} karakter olabilir.',
   'record.validationNonNegative': '{label} alanı negatif olamaz.',
   'record.validationNumber': '{label} alanı geçerli bir sayı olmalıdır.',
+  'record.validationPhone': '{label} alanı geçerli bir telefon numarası olmalıdır.',
+  'record.validationPhoneCountry':
+    '{label} alanına numarayı ülke koduyla yazın. Örnek: +41 44 668 18 00',
   'record.validationPair': '{label} boş. İki kutuyu da doldurun ya da ikisini de boşaltın.',
   'record.validationRange': '{label} {min} ile {max} arasında olmalıdır.',
   'record.validationRequired': '{label} alanı zorunludur.',

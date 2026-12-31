@@ -1,3 +1,3 @@
-export function decimalSeparatorOf(numberFormat: string | undefined): '.' | ',' {
+export function decimalSeparatorOf(numberFormat: string | null | undefined): '.' | ',' {
   return numberFormat === '#.###,##' || numberFormat === '# ###,##' ? ',' : '.';
 }

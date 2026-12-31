@@ -183,7 +183,10 @@ export function LanguageProvider({
         prev.time_zone === next.time_zone &&
         prev.currency === next.currency &&
         prev.region === next.region &&
+        prev.country_code === next.country_code &&
         prev.measurement_system === next.measurement_system &&
+        prev.name_order === next.name_order &&
+        prev.phone_format === next.phone_format &&
         prev.trend_colors?.increase === next.trend_colors?.increase &&
         prev.trend_colors?.decrease === next.trend_colors?.decrease &&
         samePreferences(prev.preferences ?? {}, next.preferences ?? {}) &&

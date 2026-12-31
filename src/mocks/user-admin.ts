@@ -3,6 +3,15 @@
 // `get_user_role_profiles` and the
 // Frappe record reads (`/api/v2/document`, `/api/resource`). The names are sample labels.
 import { http, HttpResponse, type JsonBodyType } from 'msw';
+import { formatPersonName } from '@/app/locale/person-name';
+
+/**
+ * The sample server checks only the shape of an address, like `name@domain.tld` with Unicode
+ * letters. The panel runs the full EAI and IDNA2008 check (CC-P278). The sample server does not
+ * import that code, so the e2e pages that do not check e-mail do not download it.
+ */
+export const isEmailShape = (value: string): boolean =>
+  /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u.test(value);
 import { SAMPLE_USER } from './fixtures';
 
 type Guard = (request: Request, options: { write: boolean }) => Response | undefined;
@@ -36,7 +45,17 @@ let releaseHeldPreviews: (() => void)[] = [];
 
 /** Like the server, the digest belongs to the previewed input. A changed input does not match. */
 function digestOf(body: Record<string, unknown>): string {
-  const text = ['email', 'first_name', 'last_name'].map((key) => String(body[key] ?? '')).join('|');
+  const text = [
+    'email',
+    'first_name',
+    'last_name',
+    'second_last_name',
+    'title',
+    'pronunciation',
+    'name_order',
+  ]
+    .map((key) => String(body[key] ?? (key === 'name_order' ? 'auto' : '')))
+    .join('|');
   let hash = 0;
   for (const char of text) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
   return hash.toString(16).padStart(8, '0').repeat(8);
@@ -80,6 +99,7 @@ export type AssignFault =
 
 export const userAdminState = {
   users: sampleUsers(),
+  previewedBody: null as string | null,
   assignFault: 'none' as AssignFault,
   /** Users whose reads answer 403 after `rights-removed`. */
   revoked: new Set<string>(),
@@ -89,6 +109,7 @@ export const userAdminState = {
 
 export function resetUserAdminState(): void {
   userAdminState.users = sampleUsers();
+  userAdminState.previewedBody = null;
   releaseHeldPreviews = [];
   userAdminState.assignFault = 'none';
   userAdminState.revoked = new Set();
@@ -179,26 +200,69 @@ export function userAdminHandlers(
       if (denied) return denied;
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       const email = typeof body?.['email'] === 'string' ? body['email'] : '';
-      if (!/^[^@\s]+@[^@\s]+$/.test(email)) return apiError(400, 'InvalidInput');
+      if (!isEmailShape(email)) return apiError(400, 'InvalidInput');
+      const nameOrder = body?.['name_order'];
+      if (
+        nameOrder !== undefined &&
+        nameOrder !== 'auto' &&
+        nameOrder !== 'given_first' &&
+        nameOrder !== 'family_first'
+      ) {
+        return apiError(400, 'InvalidInput');
+      }
       if (userAdminState.users.has(email)) return apiError(409, 'IdentityConflict');
       if (email === NO_SERVICE_EMAIL) return apiError(503, 'IdentityServiceUnavailable');
+      const displayName = formatPersonName(
+        {
+          firstName: typeof body?.['first_name'] === 'string' ? body['first_name'] : '',
+          lastName: typeof body?.['last_name'] === 'string' ? body['last_name'] : '',
+          secondLastName:
+            typeof body?.['second_last_name'] === 'string' ? body['second_last_name'] : '',
+          title: typeof body?.['title'] === 'string' ? body['title'] : '',
+          pronunciation: typeof body?.['pronunciation'] === 'string' ? body['pronunciation'] : '',
+        },
+        {
+          nameOrder: typeof nameOrder === 'string' ? nameOrder : 'auto',
+          language: typeof body?.['language'] === 'string' ? body['language'] : 'tr',
+        },
+      );
+      const fingerprint = JSON.stringify({
+        email,
+        first_name: body?.['first_name'] ?? '',
+        last_name: body?.['last_name'] ?? '',
+        second_last_name: body?.['second_last_name'] ?? '',
+        title: body?.['title'] ?? '',
+        pronunciation: body?.['pronunciation'] ?? '',
+        name_order: nameOrder ?? 'auto',
+      });
       const digest = digestOf(body ?? {});
-      if (body?.['dry_run'] === true && (email === HELD_EMAIL || email === HELD_FAILING_EMAIL)) {
-        await new Promise<void>((release) => releaseHeldPreviews.push(release));
-        if (email === HELD_FAILING_EMAIL) return apiError(503, 'IdentityServiceUnavailable');
-      }
-      if (body?.['dry_run'] === true)
+      if (body?.['dry_run'] === true) {
+        userAdminState.previewedBody = fingerprint;
+        if (email === HELD_EMAIL || email === HELD_FAILING_EMAIL) {
+          await new Promise<void>((release) => releaseHeldPreviews.push(release));
+          if (email === HELD_FAILING_EMAIL) return apiError(503, 'IdentityServiceUnavailable');
+        }
         return message({
+          display_name: displayName,
           dry_run: true,
           subject: null,
           preview_digest: digest,
           previews: [{ operation: 'create_user', target: email, destructive: false }],
         });
+      }
       if (body?.['dry_run'] !== false || body['preview_digest'] !== digest)
         return apiError(400, 'InvalidInput');
+      if (userAdminState.previewedBody !== null && userAdminState.previewedBody !== fingerprint) {
+        return apiError(409, 'IdentityConflict');
+      }
       if (email === SEND_DOWN_EMAIL) return apiError(503, 'IdentityServiceUnavailable');
       // The Website User is made at the first sign-in, so the list does not change here.
-      return message({ dry_run: false, subject: 'ornek-konu', previews: [] });
+      return message({
+        display_name: displayName,
+        dry_run: false,
+        subject: 'ornek-konu',
+        previews: [],
+      });
     }),
 
     http.post(

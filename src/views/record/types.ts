@@ -1,3 +1,5 @@
+import type { PhoneDisplayStyle, ServerNameOrder } from '@/app/locale/international';
+
 export type RecordLocale = 'tr' | 'en';
 
 /** DocType a prefilled value came from, for example `Employee`. */
@@ -120,10 +122,14 @@ export interface DocTypeMeta {
 }
 
 export interface SiteFormatting {
-  time_zone: string;
-  currency: string | null;
-  number_format: string;
-  rounding_method: string;
+  time_zone?: string | null | undefined;
+  currency?: string | null | undefined;
+  number_format?: string | null | undefined;
+  rounding_method?: string | null | undefined;
+  region?: string | null | undefined;
+  country_code?: string | null | undefined;
+  name_order?: ServerNameOrder | null | undefined;
+  phone_format?: PhoneDisplayStyle | 'local' | null | undefined;
 }
 
 export interface RecordDocument {

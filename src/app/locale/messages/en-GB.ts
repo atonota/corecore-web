@@ -1,5 +1,6 @@
 import { moduleMessages } from './modules-en-GB';
 import { base } from './base-en-GB';
+import { operatorEnGB, type CustomerMessageKey } from './operator-en-GB';
 import type { DemoMessageKey } from './demo-en-GB';
 /**
  * Source catalogue: British English (Decision 44, AJA-1407).
@@ -10,6 +11,7 @@ import type { DemoMessageKey } from './demo-en-GB';
  */
 export const enGB = {
   ...base,
+  ...operatorEnGB,
   'aiStudio.notConnected.body':
     'This panel is not connected to the model gateway yet. So the assistant cannot answer.',
   'aiStudio.notConnected.next': 'When the connection is set up, the chat opens on this page.',
@@ -424,6 +426,79 @@ export const enGB = {
   'modules.subscription.terms.missing': 'Contract texts are missing. Payment is closed.',
   'modules.subscription.terms.preliminary': 'Preliminary information form',
   'modules.subscription.terms.privacy': 'Privacy notice',
+  'modules.summary.appliesAll': 'Every record type that links to {doctype}',
+  'modules.summary.appliesIn': 'Applies in',
+  'modules.summary.appliesOnly': 'Only {doctype} records',
+  'modules.summary.limitedTo': 'Limited to',
+  'modules.summary.missing': 'Not chosen yet',
+  'modules.summary.noOperations': 'None. The rule allows no operation.',
+  'modules.summary.noOptions': 'None',
+  'modules.summary.notFinal':
+    'This summary only repeats your choices. The server makes the final access decision when you save.',
+  'modules.summary.operations': 'Operations',
+  'modules.summary.options': 'Extra options',
+  'modules.summary.scopeAll': 'Every record of this type. No limit.',
+  'modules.summary.scopeLimited': 'Limited: {scope}',
+  'modules.summary.state': 'State',
+  'modules.summary.title': 'Summary before saving',
+  'modules.users.added': '(new)',
+  'modules.users.after': 'After',
+  'modules.users.assignAgain': 'Confirm and assign again',
+  'modules.users.assignApplied': 'The profile is already assigned. The request was not sent again.',
+  'modules.users.assignCheckAgain': 'Read the roles again',
+  'modules.users.assignCheckFailed':
+    'We could not read the current roles. The profile may or may not be assigned. So assigning is closed.',
+  'modules.users.assignCheckFailedNext':
+    'Read the roles again. Do not assign again before the check succeeds.',
+  'modules.users.assignChecking': 'Checking the current roles of this user.',
+  'modules.users.assignClose': 'Close',
+  'modules.users.assignForbidden':
+    'You can no longer change the role profile of this user. Your right may have been removed.',
+  'modules.users.assignForbiddenNext':
+    'Close the window. Ask another administrator to check your rights.',
+  'modules.users.assignNotApplied':
+    'The profile was not assigned. Review the current difference and confirm again.',
+  'modules.users.backToList': 'Back to the list',
+  'modules.users.backToUsers': 'Users',
+  'modules.users.before': 'Before',
+  'modules.users.email': 'E-mail (required)',
+  'modules.users.emailInvalid': 'Check the e-mail address.',
+  'modules.users.firstName': 'First name',
+  'modules.users.invite': 'Invite',
+  'modules.users.inviteAfter':
+    'The person appears in the list after the first sign-in. Give the role profile then.',
+  'modules.users.inviteCancel': 'Cancel',
+  'modules.users.inviteChanged': 'The invitation changed after the preview. Preview it again.',
+  'modules.users.inviteConfirm': 'Confirm and send',
+  'modules.users.inviteNote':
+    'The person gets an e-mail. The person opens the account with the link.',
+  'modules.users.invitePreview': 'The invitation will do these steps:',
+  'modules.users.inviteRecipient': 'The invitation goes to {email}.',
+  'modules.users.inviteRecipientName': 'Full name: {name}',
+  'modules.users.inviteSend': 'Send invitation',
+  'modules.users.inviteSent': 'Invitation sent.',
+  'modules.users.inviteTitle': 'Invite a user',
+  'modules.users.inviteUnavailable': 'The invitation service is not working now. Try again later.',
+  'modules.users.lastLogin': 'Last sign-in',
+  'modules.users.lastName': 'Last name',
+  'modules.users.noRoleProfile': 'No role profile',
+  'modules.users.noUsers': 'There are no users yet. Invite the first person.',
+  'modules.users.profileRoles': 'Roles of this profile',
+  'modules.users.pronunciation': 'Pronunciation',
+  'modules.users.removed': '{role} is removed.',
+  'modules.users.roleProfile': 'Role profile',
+  'modules.users.roleProfileAssign': 'Assign profile',
+  'modules.users.roleProfileAssigned': 'Role profile assigned.',
+  'modules.users.roleProfileChange': 'Change role profile',
+  'modules.users.roleProfileHidden': 'The server does not show the role profile of this user.',
+  'modules.users.roleProfileSelect': 'Choose a role profile',
+  'modules.users.roleProfileSelf':
+    'You cannot change your own role profile. Another administrator can.',
+  'modules.users.statusActive': 'Active',
+  'modules.users.statusDisabled': 'Disabled',
+  'modules.users.unknownRoles': 'The current roles are not known.',
+  'modules.users.userExists': 'A user with this e-mail already exists.',
+  'modules.users.userList': 'User list',
   'record.assistFieldAction': 'Write with assistant',
   'record.attachChooseFile': 'Select file',
   'record.attachChooseImage': 'Select image',
@@ -563,6 +638,9 @@ export const enGB = {
   'record.validationMaxLength': '{label} must be at most {max} characters.',
   'record.validationNonNegative': '{label} cannot be negative.',
   'record.validationNumber': '{label} must be a valid number.',
+  'record.validationPhone': '{label} must be a valid phone number.',
+  'record.validationPhoneCountry':
+    'Write {label} with the country code, for example +41 44 668 18 00.',
   'record.validationPair': '{label} is empty. Fill in both boxes or clear both.',
   'record.validationRange': '{label} must be between {min} and {max}.',
   'record.validationRequired': '{label} is required.',
@@ -996,4 +1074,4 @@ export const enGB = {
 } as const;
 
 /** Product keys and the keys of the demo pages (`demo-en-GB.ts`). */
-export type MessageKey = keyof typeof enGB | DemoMessageKey;
+export type MessageKey = keyof typeof enGB | DemoMessageKey | CustomerMessageKey;

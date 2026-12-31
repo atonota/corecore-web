@@ -116,6 +116,11 @@ export function useSetFormatting(): LanguageState['setFormatting'] {
   return useLanguageState().setFormatting;
 }
 
+/** Current site and country formatting settings from the boot data. */
+export function useFormatting(): SiteFormatting {
+  return useLanguageState().formatting;
+}
+
 /** The function that sets the content language (CW-P9). */
 export function useSetContentLanguage(): LanguageState['setContentLanguage'] {
   return useLanguageState().setContentLanguage;
@@ -170,7 +175,9 @@ export function useFormat(): Formatter {
     time_zone: timeZone,
     currency,
     region,
+    country_code: countryCode,
     measurement_system: measurementSystem,
+    name_order: nameOrder,
     country,
   } = formatting;
   return useMemo(
@@ -181,11 +188,24 @@ export function useFormat(): Formatter {
         timeZone,
         currency,
         region,
+        countryCode,
         measurementSystem,
+        nameOrder,
         preferences,
         country,
       }),
-    [language, locale, timeZone, currency, region, measurementSystem, preferences, country],
+    [
+      language,
+      locale,
+      timeZone,
+      currency,
+      region,
+      countryCode,
+      measurementSystem,
+      nameOrder,
+      preferences,
+      country,
+    ],
   );
 }
 
