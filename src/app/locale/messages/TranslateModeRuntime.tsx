@@ -696,27 +696,26 @@ export default function TranslateModeRuntime({ api, user }: TranslateModeRuntime
       const target = event.target;
       const dialog = document.querySelector<HTMLElement>(`dialog${EDITOR}`);
       if (dialog) {
-        const at = document.activeElement;
         // Window capture runs first, so a page dialog's own document listener never sees these keys.
         if (event.key === 'Escape' || event.key === 'Tab') event.stopPropagation();
+        // Safari reports IME composition only as `keyCode` 229.
+        const composing = event.isComposing || event.keyCode === 229;
         if (event.key === 'Escape') {
           // Also with the focus on the body; the native cancel would skip the change check.
           event.preventDefault();
-          // Safari reports IME composition only as `keyCode` 229.
-          if (!event.isComposing && event.keyCode !== 229) requestClose();
+          if (!composing) requestClose();
         } else if (event.key === 'Tab') {
+          if (composing || event.defaultPrevented || event.ctrlKey || event.metaKey) return;
+          event.preventDefault();
           // The focus-mode engine is one of those listeners; Tab turns the visible focus on here.
           setKeyboardFocusMode(true);
-          // The native modal lets Tab leave for the browser bar; the focus wraps inside instead.
-          const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)];
-          if (
-            at === dialog ||
-            at === (event.shiftKey ? items[0] : items.at(-1)) ||
-            !dialog.contains(at)
-          ) {
-            event.preventDefault();
-            (event.shiftKey ? items.at(-1) : items[0])?.focus();
-          }
+          // WebKit can skip buttons between the ends of the dialog. Follow the full control order.
+          const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
+            (el) => el.tabIndex >= 0 && !el.matches(':disabled') && !isHiddenFromSight(el),
+          );
+          if (event.shiftKey) items.reverse();
+          const current = items.findIndex((el) => el === document.activeElement);
+          (items[current + 1] ?? items[0])?.focus();
         }
         return;
       }

@@ -489,18 +489,31 @@ test.describe('CW-P21 editor above a BottomSheet and an antd Modal', () => {
 
   /** Edits `text` above `surface`: Escape and Tab stay in the editor, the surface stays open. */
   async function editAbove(page: Page, surface: Locator, text: Locator, value: string) {
+    const mainTabIndex = await page.locator('#main').getAttribute('tabindex');
     await text.click();
     const editor = editorOf(page);
-    await editor.getByRole('textbox').fill(value);
+    const draft = editor.getByRole('textbox');
+    await draft.fill(value);
+    await draft.dispatchEvent('keydown', { key: 'Tab', isComposing: true });
+    await expect(draft).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(editor.getByRole('alert')).toContainText('Kaydedilmemiş değişiklik var');
     await expect(surface).toBeVisible();
-    await editor.getByRole('textbox').focus();
+    await expect(draft).toBeFocused();
+    const action = editor.getByRole('button', { name: 'Asıl eylemi yap' });
+    const cancel = editor.getByRole('button', { name: 'Vazgeç' });
     const save = editor.getByRole('button', { name: 'Taslağı kaydet' });
-    for (let i = 0; i < 8 && !(await save.evaluate((el) => el === document.activeElement)); i++) {
+    const close = editor.getByRole('button', { name: 'Kapat', exact: true });
+    for (const next of [action, cancel, save, close]) {
       await page.keyboard.press('Tab');
+      await expect(next).toBeFocused();
     }
+    await page.keyboard.press('Shift+Tab');
     await expect(save).toBeFocused();
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'keyboard');
+    await expect(save).toHaveCSS('outline-style', 'none');
+    expect(await save.evaluate((el) => getComputedStyle(el, '::before').content)).toBe('""');
     await page.keyboard.press('Enter');
     await expect(editor).toHaveCount(0);
     await expect(surface).toBeVisible();
@@ -515,9 +528,13 @@ test.describe('CW-P21 editor above a BottomSheet and an antd Modal', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-translate-mode', 'on');
     await expect(surface).toBeVisible();
     // The focus stays in the window: on its layer or inside it.
-    const at = (el: Element) =>
-      el.contains(document.activeElement) || !!document.activeElement?.contains(el);
-    expect(await surface.evaluate(at)).toBe(true);
+    expect(
+      await surface.evaluate((el) => {
+        const layer = el.closest('.atonota-sheet-layer, .ant-modal-wrap');
+        return !!layer && layer.contains(document.activeElement);
+      }),
+    ).toBe(true);
+    expect(await page.locator('#main').getAttribute('tabindex')).toBe(mainTabIndex);
   }
 
   test('edits a text in the invoice details with the keyboard', async ({ page }) => {
