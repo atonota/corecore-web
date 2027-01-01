@@ -29,7 +29,7 @@ export function SaveViewForm({ onSave }: { onSave: (label: string) => Promise<vo
   };
   if (!open) {
     return (
-      <span ref={openRef} className="collection-save-view-open">
+      <span ref={openRef}>
         <Button icon={<FloppyDisk aria-hidden />} onClick={() => setOpen(true)}>
           {text('collection.saveView.open')}
         </Button>
@@ -55,6 +55,7 @@ export function SaveViewForm({ onSave }: { onSave: (label: string) => Promise<vo
         <span>{text('collection.saveView.name')}</span>
         <Input
           autoFocus
+          readOnly={state === 'saving'}
           value={label}
           maxLength={LABEL_MAX}
           onChange={(event) => setLabel(event.target.value)}

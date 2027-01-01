@@ -158,10 +158,7 @@ export interface CollectionViewProps {
    * On `error` the list opens without the named view and says so.
    */
   savedViewsStatus?: 'loading' | 'ready' | 'error' | undefined;
-  /**
-   * Saves the current search, filter and sort under a name (CW-P168). Resolves with every view
-   * after the write. The list then opens the new view. If absent, no save action is shown.
-   */
+  /** Returns all views after creating one under the given name. */
   onSaveView?:
     ((view: Pick<SavedView, 'label' | 'query'>) => Promise<readonly SavedView[]>) | undefined;
   /**
@@ -390,7 +387,8 @@ export function CollectionView({
     const views = await onSaveView({ label, query: kept });
     // The new view is the one the list did not know. The server may have reset a part of it.
     const saved = views.find((view) => !known.has(view.id) && view.label === label);
-    if (saved) navigate(applySavedView(query, saved));
+    if (!saved) throw new Error('Missing saved view');
+    navigate(applySavedView(query, saved));
   }
   const ime = useImeSearch((value) => update({ search: value }));
   const { pathname } = useLocation();
@@ -483,7 +481,7 @@ export function CollectionView({
               </label>
             ))}
           </fieldset>
-          {onSaveView && !waiting && <SaveViewForm onSave={saveView} />}
+          {onSaveView && savedViewsStatus === 'ready' && <SaveViewForm onSave={saveView} />}
           {savedName && (
             <p role="status" className="collection-saved-status">
               {savedViewMissing &&

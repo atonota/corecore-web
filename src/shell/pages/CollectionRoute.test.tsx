@@ -161,8 +161,11 @@ describe('CollectionRoute', () => {
       expect(screen.getByRole('button', { name: /Görünüm olarak ekle/ })).toHaveFocus();
     });
 
-    it('keeps the name and says so when the save fails', async () => {
-      open(() => Promise.reject(new Error('x')));
+    it.each([
+      ['the save fails', () => Promise.reject(new Error('x'))],
+      ['the answer omits the new view', () => Promise.resolve([])],
+    ] as const)('keeps the name and says so when %s', async (_, write) => {
+      open(write);
       await save('Açıklar');
       expect(await screen.findByRole('alert')).toHaveTextContent('Görünüm kaydedilemedi.');
       expect(screen.getByRole('textbox', { name: 'Görünüm adı' })).toHaveValue('Açıklar');
