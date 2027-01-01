@@ -21,37 +21,40 @@ interface RecordActionsMenuProps {
 export function RecordActionsMenu({ doctype, name, locale, list }: RecordActionsMenuProps) {
   const [actions, setActions] = useState<readonly RecordModuleAction[]>([]);
   const [asked, setAsked] = useState<RecordModuleAction>();
-  const [running, setRunning] = useState(false);
-  const [runs, setRuns] = useState<boolean[]>([]);
+  // `[ok]` of the last run, `[]` before the first run, and undefined while a call runs.
+  const [runs, setRuns] = useState<boolean[] | undefined>([]);
   const box = useRef<HTMLSpanElement>(null);
   const more = translate(locale, 'shell.header.more');
 
   useEffect(() => {
+    if (!runs) return;
     const controller = new AbortController();
     const { signal } = controller;
     // A notice that cannot be read offers no action.
-    list({ doctype, signal }).then(setActions, () => signal.aborted || setActions([]));
+    list(doctype, 'record', { signal }).then(setActions, () => signal.aborted || setActions([]));
     return () => controller.abort();
     // Each run reads the notice again: an action that lost its permission or module leaves.
-  }, [list, doctype, name, runs]);
+    // The notice lists actions per doctype, so another record name needs no new read. A language
+    // change gives a new but equal `list`; it must not read the notice again (CW-P76).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doctype, runs]);
 
   // Focus goes back to the menu button. When the menu left, the error message takes it.
   const close = () => {
     setAsked(undefined);
     requestAnimationFrame(() =>
-      box.current?.querySelector<HTMLElement>('button,[role="alert"]')?.focus(),
+      box.current?.querySelector<HTMLElement>('button,[role=alert]')?.focus(),
     );
   };
 
   const confirm = async (action: RecordModuleAction) => {
-    setRunning(true);
+    setRuns(undefined);
     setRuns([
       await action.run([name]).then(
         () => true,
         () => false,
       ),
     ]);
-    setRunning(false);
     close();
   };
 
@@ -70,7 +73,7 @@ export function RecordActionsMenu({ doctype, name, locale, list }: RecordActions
           <Button>{more}</Button>
         </Dropdown>
       )}
-      {runs[0] === false && (
+      {runs?.[0] === false && (
         <span role="alert" tabIndex={-1}>
           {translate(locale, 'record.moduleActionFailed')}
         </span>
@@ -81,8 +84,8 @@ export function RecordActionsMenu({ doctype, name, locale, list }: RecordActions
           title={more}
           confirmLabel={asked.title}
           cancelLabel={translate(locale, 'record.keepAction')}
-          loading={running}
-          onCancel={() => running || close()}
+          loading={!runs}
+          onCancel={() => runs && close()}
           onConfirm={() => void confirm(asked)}
         />
       )}

@@ -257,7 +257,11 @@ export interface RecordModuleAction {
 export interface RecordDataAdapter {
   /** Optional. Permitted module actions for a saved record. Without it the record menu is hidden. */
   listRecordActions?:
-    | ((params: { doctype: string; signal: AbortSignal }) => Promise<readonly RecordModuleAction[]>)
+    | ((
+        doctype: string,
+        placement: 'record',
+        options: { signal: AbortSignal },
+      ) => Promise<readonly RecordModuleAction[]>)
     | undefined;
   /** Optional. A host adapter may supply defaults for a new record of any doctype. */
   getNewRecordContext?:
