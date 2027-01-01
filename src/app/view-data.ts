@@ -239,7 +239,10 @@ export function createShellViewData(
         ]);
         if (result.status !== 'fresh') throw new Error('DocType bilgisi alınamadı.');
         // The contract has no display name. The list route shows it (`useDisplayNames`).
-        return module.createDefinition(result.meta, { label: result.meta.schema.name });
+        // CW-P190: the readable schema decides the ready views beside the default table.
+        return module.withSchemaViews(
+          module.createDefinition(result.meta, { label: result.meta.schema.name }),
+        );
       },
       // Saved views come from the server per user (G-70). The parser is in the list chunk.
       async loadSavedViews(doctype, signal) {

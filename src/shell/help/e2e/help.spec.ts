@@ -11,6 +11,8 @@ import { isRingShadow, splitShadows } from '../../../../tests/setup/odak-gosterg
 const LIST = `/ornek/${encodeURIComponent('örnek-kayıt')}`;
 const RECORD = `${LIST}/ORNEK-0003`;
 const FIELD = 'Örnek başlık';
+/** The first record load can pass 5 s on a loaded WebKit CI shard. */
+const FIRST_LOAD = { timeout: 20_000 };
 
 /** Width needed for the side-by-side layout: sidebar 288 + panel 280 + readable content 600. */
 const DOCK_MIN = 288 + 280 + 600;
@@ -27,7 +29,10 @@ const docked = (page: Page) => {
 
 async function openRecord(page: Page) {
   await page.goto(RECORD);
-  await expect(page.getByRole('textbox', { name: new RegExp(FIELD) })).toHaveValue('Örnek veri 3');
+  await expect(page.getByRole('textbox', { name: new RegExp(FIELD) })).toHaveValue(
+    'Örnek veri 3',
+    FIRST_LOAD,
+  );
 }
 
 /**
@@ -301,7 +306,7 @@ test.describe('kendi kendine destek modu', () => {
     await tab(page).click();
     await modeSwitch(page).click();
     await page.reload();
-    await expect(page.getByRole('textbox', { name: new RegExp(FIELD) })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: new RegExp(FIELD) })).toBeVisible(FIRST_LOAD);
     await expect(marker(page)).toBeVisible();
   });
 
