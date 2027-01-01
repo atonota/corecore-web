@@ -9,6 +9,9 @@ import { usePresence } from '../layout/usePresence';
 import { shellTokens } from '../tokens';
 import { useViewData } from '../view-data/useViewData';
 import { AssistSample } from './AssistSample';
+// The chat styles ship with the shell. A stylesheet that loads late keeps WebKit from moving
+// focus back to the assist button when the panel closes (CW-P53).
+import './conductor.css';
 
 // The chat is in its own chunk. The shell loads it only when the conductor is connected (CW-P53).
 const ConductorChat = lazy(() =>

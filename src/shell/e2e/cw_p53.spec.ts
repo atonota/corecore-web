@@ -105,3 +105,27 @@ test('CW-P53-D sohbet 320 px genişlikte taşmaz, odak kaybolmaz', async ({ page
   expect(splitShadows(shadow).some(isRingShadow)).toBe(false);
   expect(await focused.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe('solid');
 });
+
+// The chat chunk may arrive while the panel closes. A late chat stylesheet kept WebKit from
+// moving focus back to the assist button, so the chat styles ship with the shell.
+test('geç gelen sohbet parçası odağı Asistan düğmesinden almaz', async ({ page }) => {
+  const sheets: string[] = [];
+  page.on('request', (request) => {
+    if (/ConductorChat[^/]*\.css/.test(request.url())) sheets.push(request.url());
+  });
+  await page.route('**/assets/ConductorChat-*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto('/');
+  const trigger = page.getByRole('button', { name: 'Asistan', exact: true });
+  await trigger.focus(FIRST_LOAD);
+  await page.keyboard.press('Enter');
+  await expect(panel(page).getByRole('button', { name: 'Asistanı kapat' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toBeHidden();
+  await expect(panel(page).locator('.conductor')).toBeAttached();
+  await expect(trigger).toBeFocused();
+  expect(sheets).toEqual([]);
+});

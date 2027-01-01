@@ -8,7 +8,6 @@ import { ConfirmView } from '@/genui/blocks/ConfirmView';
 import type { ConfirmBlock, ConfirmRisk } from '@/genui/types';
 
 import { useViewData } from '../view-data/useViewData';
-import './conductor.css';
 
 const MODES = ['ask', 'search', 'draft', 'act'] as const;
 type Specialist = ConductorAnswer['specialists'][number];
@@ -81,9 +80,13 @@ export function ConductorChat({ conductor }: { conductor: ConductorClient }) {
 
   useEffect(() => () => controller.current?.abort(), []);
   // The stop button disappears when the request ends. Focus then returns to the message field.
+  // Only after a request: a chat that mounts late must not take focus from the shell.
+  const wasBusy = useRef(false);
   useEffect(() => {
     const active = document.activeElement;
-    if (!busy && (active === document.body || active === null)) input.current?.focus();
+    if (wasBusy.current && !busy && (active === document.body || active === null))
+      input.current?.focus();
+    wasBusy.current = busy;
   }, [busy]);
 
   const settle = (id: number, next: Partial<Turn> & Pick<Turn, 'state'>) =>
