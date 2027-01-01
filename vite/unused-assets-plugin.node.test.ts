@@ -161,11 +161,39 @@ describe('unused assets', () => {
     expect(replacementFor('antd/es/pagination', undefined)).toBeNull();
   });
 
+  it('replaces the virtual table at both imports and keeps the regular table', async () => {
+    const table = antdFile('table/InternalTable.js');
+    const entry = resolve('node_modules/rc-table/es/index.js');
+    expect(read(entry)).toContain('from "./VirtualTable";');
+    expect(replacementFor('./VirtualTable', entry)).toMatch(/no-virtual-table/);
+    expect(replacementFor('./RcTable/VirtualTable', table)).toMatch(/no-virtual-table/);
+    expect(replacementFor('./VirtualTable', table)).toBeNull();
+    expect(replacementFor('./Table', entry)).toBeNull();
+    expect(replacementFor('./RcTable', table)).toBeNull();
+    const { genVirtualTable } = await import('./replacements/no-virtual-table');
+    expect(genVirtualTable).toThrow(/is not in the bundle/);
+  });
+
+  it('omits only unused App overlays and keeps the message API', () => {
+    const app = antdFile('app/App.js');
+    for (const source of ['../modal/useModal', '../notification/useNotification']) {
+      expect(replacementFor(source, app)).toMatch(/no-app-overlay/);
+      expect(replacementFor(source, antdFile('modal/index.js'))).toBeNull();
+    }
+    expect(replacementFor('../message/useMessage', app)).toBeNull();
+  });
+
   it('the libraries still import what the plugin replaces', () => {
     for (const [file, part] of UNUSED_PARTS)
       expect(read(antdFile(file)), `${file} ${part}`).toContain(` from '${part}';`);
     expect(read('node_modules/rc-resize-observer/es/utils/observerUtil.js')).toContain(
       `from 'resize-observer-polyfill'`,
+    );
+    expect(read(antdFile('form/context.js'))).toContain(
+      "import { FormProvider as RcFormProvider } from 'rc-field-form';",
+    );
+    expect(read('node_modules/rc-field-form/es/index.js')).toContain(
+      'import { FormProvider } from "./FormContext";',
     );
     // Both upload boxes of the chat hide the file list.
     for (const name of ['SilentUploader', 'PlaceholderUploader'])
@@ -209,6 +237,13 @@ describe('unused assets', () => {
     found.push(
       ...[...code.matchAll(/\s(copyable|editable)(?==|\s*\/?>)/g)].map(([, word]) => word!),
     );
+    if (/\b(?:genVirtualTable|VirtualTable)\b/.test(code) && /['"]rc-table(?:\/|['"])/.test(code))
+      found.push('virtual');
+    // Only message remains on antd's App context. Reject indirect access as well.
+    const otherAppAccess = code
+      .replace(/\{\s*message(?:\s*:\s*\w+)?\s*\}\s*=\s*\w+\.useApp\(\)/g, '')
+      .replace(/\w+\.useApp\(\)\.message\b/g, '');
+    if (/\buseApp\b/.test(otherAppAccess)) found.push('App overlay');
     // These forms hide which component is used, so the checks below would not see it.
     if (/from ['"]antd\/(?:es|lib)\/(?:table|upload|color-picker)\b/.test(code))
       found.push('deep import');
@@ -229,8 +264,10 @@ describe('unused assets', () => {
       if (tags.length === 0) found.push(`${name} without a tag`);
       for (const tag of tags) {
         if (!tag.includes(fixed)) found.push(`${name} without ${fixed}`);
-        // A choice between objects written in place, `{...(a ? { … } : {})}`, can be read in review.
-        if (/\{\s*\.\.\.(?!\()/.test(tag)) found.push(`${name} spread`);
+        // A table spread can hide the virtual prop, even in a conditional object.
+        if (name === 'Table' && /\bvirtual\b/.test(tag)) found.push('virtual');
+        const spread = name === 'Table' ? /\{\s*\.\.\./ : /\{\s*\.\.\.(?!\()/;
+        if (spread.test(tag)) found.push(`${name} spread`);
         if (/\bpresets\b/.test(tag)) found.push('presets');
       }
     }
@@ -251,12 +288,34 @@ describe('unused assets', () => {
       '<Table expandable={{ render: () => <Table pagination={false} /> }} />',
       'Table without pagination={false}',
     ],
+    ['<Table pagination={false} virtual />', 'virtual'],
+    ['<Table<Row> pagination={false} virtual={enabled} />', 'virtual'],
+    ['<Table pagination={false} {...(ok ? { virtual: true } : {})} />', 'Table spread'],
     ['<Table pagination={false} rowSelection={s} />', 'rowSelection'],
     ['<Table pagination={false} columns={[{ filters: list }]} />', 'filters'],
     ['<Table pagination={false} {...props} />', 'Table spread'],
     ['createElement(Table, {})', 'Table without a tag'],
   ])('sees a missing table part in %s', (code, part) => {
     expect(missingParts(`import { Table } from 'antd';\n${code}`)).toEqual([part]);
+  });
+
+  it('rejects direct virtual table imports and leaves other controls alone', () => {
+    expect(missingParts("import { VirtualTable as Rows } from 'rc-table';")).toEqual(['virtual']);
+    expect(missingParts("import { Select } from 'antd'; <Select virtual />")).toEqual([]);
+  });
+
+  it('permits message but rejects App overlays or indirect access', () => {
+    expect(missingParts('const { message: toast } = App.useApp();')).toEqual([]);
+    expect(missingParts('const toast = AntApp.useApp().message;')).toEqual([]);
+    for (const code of [
+      'const { modal } = App.useApp();',
+      'const { message, notification } = AntApp.useApp();',
+      'App.useApp().notification.open({});',
+      'const api = App.useApp();',
+      'const { useApp } = App;',
+    ]) {
+      expect(missingParts(code), code).toEqual(['App overlay']);
+    }
   });
 
   it('sees a missing antd part in the other forms it can be written', () => {
@@ -298,6 +357,7 @@ describe('unused assets', () => {
 
   it('a missing antd part fails loudly instead of drawing an empty space', async () => {
     const calls = {
+      'no-virtual-table': [{}],
       'no-table-pagination': [{}],
       'no-table-selection': [{}, {}],
       'no-table-filter-menu': [{}],
@@ -311,6 +371,14 @@ describe('unused assets', () => {
       };
       expect(() => part.default(...props), name).toThrow(/is not in the bundle/);
     }
+  });
+
+  it('creates no App overlay and fails loudly if a new screen asks for one', async () => {
+    const { default: useNoAppOverlay } = await import('./replacements/no-app-overlay');
+    const [api, holder] = useNoAppOverlay();
+    expect(holder).toBeNull();
+    expect(() => Reflect.get(api, 'confirm')).toThrow(/is not in the bundle/);
+    expect(() => Reflect.get(api, 'open')).toThrow(/is not in the bundle/);
   });
 
   it('the color picker opens without a preset list and fails loudly with one', () => {
