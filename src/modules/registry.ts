@@ -4,6 +4,8 @@ import { TENANT_BRANDING_DOCTYPE, TENANT_SETTINGS_DOCTYPE } from './settings/doc
 
 export interface ModuleRegistration {
   id: string;
+  /** Applies to record routes whose module segment matches this registration's id. */
+  recordLayout?: 'side' | 'tab' | 'page';
   path: string;
   label: { en: string; tr: string };
   /**
@@ -54,6 +56,7 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
   },
   {
     id: 'administration',
+    recordLayout: 'tab',
     path: '/administration',
     label: { en: 'Administration', tr: 'Yönetim' },
     excludes: TENANT_ONLY,

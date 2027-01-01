@@ -35,6 +35,11 @@
       "commit": "e9235b52f8894b74d69c502ea15c971c28c1797d"
     },
     {
+      "path": "openapi/platform_core-approvals.openapi.yaml",
+      "sha256": "27faaf0c1790ccae604593f8086c3f3d61a6e122530e5b06b9bce1a4ee11d053",
+      "commit": "83e6d0b52cb62e7425f19c76db60644960e3f144"
+    },
+    {
       "path": "openapi/platform_core-closed-language.openapi.yaml",
       "sha256": "7d3fd9c6fe705ea2c78198ce8dc8ab1257981f12a0c8c67be4d27ffe99de81bc"
     },

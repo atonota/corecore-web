@@ -7,6 +7,7 @@ import { adminMockState, sampleReportApproval } from './admin';
 import { setAiSaveHold } from './ai-save-hold';
 import { customizationMockState } from './customization';
 import { appModulesMockState } from './app-modules';
+import { resetApprovalsState } from './approvals';
 import { PANEL_ROLE_PROFILES, SAMPLE_PRODUCTS } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
@@ -220,6 +221,8 @@ const SCENARIOS: Record<string, () => void> = {
   'urunler-kapali': () => {
     mockState.products = null;
   },
+  /** CW-P83: the signed-in user has no pending approvals. */
+  'onay-yok': () => resetApprovalsState([]),
   /** The shell permission check never answers (CW-P63). */
   'erisim-bekliyor': () => {
     mockState.accessCheck = 'hold';
