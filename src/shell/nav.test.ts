@@ -214,6 +214,7 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
       'Yapay zekâ işlemleri',
       'Genel ayarlar',
       'Veri aktarımı',
+      'Onaylar',
     ]);
   });
 
