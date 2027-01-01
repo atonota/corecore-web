@@ -105,6 +105,12 @@ describe('CW-P82 shared module client', () => {
     expect(JSON.stringify(sdk)).not.toContain(SAMPLE_CSRF_TOKEN);
   });
 
+  it('A: the module environment exposes no way to read the CSRF token', () => {
+    const { records } = env(api()).client ?? {};
+    expect(Object.keys(records ?? {})).toEqual(['requestDocument']);
+    expect(records).not.toHaveProperty('refreshCsrfToken');
+  });
+
   it('B: a server error reaches the module in the same form as in the panel', async () => {
     mockServer.use(
       http.get(TODO, () => HttpResponse.json({ exc_type: 'DoesNotExistError' }, { status: 404 })),
