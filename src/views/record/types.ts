@@ -246,7 +246,19 @@ export interface RunDocActionParams {
   signal?: AbortSignal | undefined;
 }
 
+/** A permitted module action from the server notice (CW-P188). `run` reads the notice again first. */
+export interface RecordModuleAction {
+  module: string;
+  name: string;
+  title: string;
+  run: (names: readonly string[], options?: { signal?: AbortSignal }) => Promise<unknown>;
+}
+
 export interface RecordDataAdapter {
+  /** Optional. Permitted module actions for a saved record. Without it the record menu is hidden. */
+  listRecordActions?:
+    | ((params: { doctype: string; signal: AbortSignal }) => Promise<readonly RecordModuleAction[]>)
+    | undefined;
   /** Optional. A host adapter may supply defaults for a new record of any doctype. */
   getNewRecordContext?:
     | ((params: {

@@ -17,6 +17,7 @@ import {
 
 import type { ApiClient } from '@/api';
 import { type SchemaCache, type SchemaScope, sharedSchemaCache } from '@/api/schema-cache';
+import { actionReader } from '@/modules/app-modules/model';
 import { useDisplayNames } from '@/shell/display-names';
 import { routes } from '@/shell/paths';
 import {
@@ -217,6 +218,20 @@ function bootstrapScope(
  */
 export default function RecordRoute({ api, tenant, module, doctype, name }: RecordRouteProps) {
   const locale = useLanguage();
+  // Every write of the form (save, submit, cancel, action) reloads the list beside it (VIEW-13).
+  // CW-P188: permitted module actions come from the server notice. No module code runs here.
+  // A language change keeps both, so the notice is not read again.
+  const [requestDocument, listRecordActions] = useMemo(() => {
+    const request: typeof api.requestDocument = async (params) => {
+      const response = await api.requestDocument(params);
+      if (response.ok && params.method !== 'GET') recordChanges.forEach((tell) => tell());
+      return response;
+    };
+    const listActions = actionReader({ requestDocument: request });
+    const list: RecordDataAdapter['listRecordActions'] = ({ doctype: type, signal }) =>
+      listActions(type, 'record', { signal });
+    return [request, list] as const;
+  }, [api]);
   const adapter = useMemo(() => {
     const getBootstrap = api.getBootstrap?.bind(api);
     const cached =
@@ -227,14 +242,9 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
             schemaScope: bootstrapScope(getBootstrap, tenant),
           }
         : {};
-    // Every write of the form (save, submit, cancel, action) reloads the list beside it (VIEW-13).
-    const requestDocument: typeof api.requestDocument = async (request) => {
-      const response = await api.requestDocument(request);
-      if (response.ok && request.method !== 'GET') recordChanges.forEach((tell) => tell());
-      return response;
-    };
-    return createDocumentRecordAdapter({ api: { requestDocument }, locale, ...cached });
-  }, [api, tenant, locale]);
+    const base = createDocumentRecordAdapter({ api: { requestDocument }, locale, ...cached });
+    return { ...base, listRecordActions };
+  }, [api, tenant, locale, requestDocument, listRecordActions]);
   const pageDoctype = doctypeFromSlug(doctype);
   const renderRecordLink = useCallback(
     (target: RecordLinkTarget, children: ReactNode) => {

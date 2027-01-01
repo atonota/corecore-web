@@ -1,4 +1,5 @@
-import type { components } from '@/api/generated/platform_core-app-modules';
+import { ApiError, type ApiClient } from '@/api';
+import type { components, operations } from '@/api/generated/platform_core-app-modules';
 import { TOUR_ID_PATTERN, type TourDefinition, type TourStep } from '@/shell/tour/model';
 import type { TourStore } from '@/shell/tour/store';
 
@@ -279,4 +280,115 @@ export function realtimePercent(payload: unknown): number | null {
         ? rec['progress']
         : null;
   return raw !== null && Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : null;
+}
+
+// The fixed module endpoint and the permitted action reader live here, not in `client.ts` (CW-P188).
+// The shell already loads this file, so the record screen reads actions without the management
+// client and its extra chunks (total JS size budget).
+const ROOT = '/api/method/platform_core.api.app_modules.';
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export async function callMethod<T>(
+  api: Pick<ApiClient, 'requestDocument'>,
+  request: {
+    method: 'GET' | 'POST';
+    endpoint: string;
+    query?: Record<string, string>;
+    body?: Record<string, unknown>;
+    options?: RequestOptions | undefined;
+  },
+  parse: (message: unknown) => T,
+): Promise<T> {
+  const response = await api.requestDocument({
+    method: request.method,
+    path: `${ROOT}${request.endpoint}`,
+    ...(request.query ? { query: request.query } : {}),
+    ...(request.body ? { body: request.body } : {}),
+    ...(request.options?.signal ? { signal: request.options.signal } : {}),
+  });
+  if (!response.ok) throw response.error;
+  const message = isRecord(response.body) ? response.body['message'] : undefined;
+  try {
+    return parse(message);
+  } catch {
+    throw new ApiError({ kind: 'invalid_response', status: response.status });
+  }
+}
+
+type Placement = 'record' | 'selection';
+type CallBody = operations['callAppModule']['requestBody']['content']['application/json'];
+
+function permittedActions(raw: unknown, doctype: string, placement: Placement) {
+  const { apps, closed_apps } = parseManifest(raw);
+  if (!isRecord(raw) || !Array.isArray(raw.apps) || !Array.isArray(raw.closed_apps))
+    throw new Error('invalid_response');
+  const seen = new Set<string>();
+  const result: { module: string; name: string; title: string }[] = [];
+  const identifier = /^[a-zA-Z][a-zA-Z0-9_]*$/;
+  for (const [index, { name: module }] of apps.entries()) {
+    if (seen.has(module)) throw new Error('invalid_response');
+    seen.add(module);
+    const entry: unknown = raw.apps[index];
+    if (!isRecord(entry) || entry.actions === undefined) continue;
+    if (!identifier.test(module) || !Array.isArray(entry.actions))
+      throw new Error('invalid_response');
+    const names = new Set<string>();
+    for (const item of entry.actions) {
+      if (!isRecord(item)) throw new Error('invalid_response');
+      const { name, title, allowed } = item;
+      if (
+        typeof name !== 'string' ||
+        !identifier.test(name) ||
+        typeof title !== 'string' ||
+        !title.trim() ||
+        typeof allowed !== 'boolean' ||
+        typeof item.doctype !== 'string' ||
+        !item.doctype.trim() ||
+        (item.placement !== 'record' && item.placement !== 'selection')
+      )
+        throw new Error('invalid_response');
+      if (item.doctype !== doctype || item.placement !== placement) continue;
+      if (names.has(name)) throw new Error('invalid_response');
+      names.add(name);
+      if (allowed && !closed_apps.some((app) => app.name === module))
+        result.push({ module, name, title });
+    }
+  }
+  return result;
+}
+
+export function actionReader(api: Pick<ApiClient, 'requestDocument'>) {
+  return async (doctype: string, placement: Placement, options?: RequestOptions) => {
+    const read = (options?: RequestOptions) =>
+      callMethod(api, { method: 'GET', endpoint: 'get_manifest', options }, (raw) =>
+        permittedActions(raw, doctype, placement),
+      );
+    return (await read(options)).map(({ module, name, title }) => ({
+      module,
+      name,
+      title,
+      async run(names: readonly string[], options?: RequestOptions) {
+        const ids = [...names];
+        if (
+          !ids.length ||
+          (placement === 'record' && ids.length !== 1) ||
+          ids.some((id) => typeof id !== 'string' || !id.trim()) ||
+          new Set(ids).size !== ids.length
+        )
+          throw new Error('invalid_selection');
+        const current = await read(options);
+        if (!current.some((a) => a.module === module && a.name === name && a.title === title))
+          throw new ApiError({ kind: 'forbidden', status: 403 });
+        const params = placement === 'record' ? { doctype, name: ids[0] } : { doctype, names: ids };
+        const body: CallBody = { module, action: name, params };
+        return callMethod(
+          api,
+          { method: 'POST', endpoint: 'call', body, options },
+          (message) => message,
+        );
+      },
+    }));
+  };
 }
