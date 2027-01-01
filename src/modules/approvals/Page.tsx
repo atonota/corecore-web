@@ -41,8 +41,8 @@ const definition = (m: Translate): CollectionDefinition => ({
   doctype: '',
   titleField: 'reference_doctype',
   columns: [
-    field('reference_doctype', m('modules.approvals.recordType'), { nameOf: 'DocType' }),
-    field('name', m('modules.approvals.record')),
+    field('reference_doctype', m('modules.common.doctype'), { nameOf: 'DocType' }),
+    field('name', m('modules.common.record')),
     field('module', m('modules.approvals.module')),
     field('step', m('modules.approvals.step')),
     field('requested_by', m('modules.approvals.requestedBy')),

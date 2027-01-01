@@ -14,8 +14,6 @@ export const moduleMessages = {
   'modules.approvals.empty': 'Onayınızı bekleyen iş yok.',
   'modules.approvals.listTitle': 'Onay bekleyen',
   'modules.approvals.module': 'Modül',
-  'modules.approvals.record': 'Kayıt',
-  'modules.approvals.recordType': 'Kayıt türü',
   'modules.approvals.requestedAt': 'İstek tarihi',
   'modules.approvals.requestedBy': 'İsteyen',
   'modules.approvals.step': 'Adım',

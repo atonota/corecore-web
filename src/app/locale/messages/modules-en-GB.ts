@@ -13,8 +13,6 @@ export const moduleMessages = {
   'modules.approvals.empty': 'Nothing is waiting for your approval.',
   'modules.approvals.listTitle': 'Pending approval',
   'modules.approvals.module': 'Module',
-  'modules.approvals.record': 'Record',
-  'modules.approvals.recordType': 'Record type',
   'modules.approvals.requestedAt': 'Requested on',
   'modules.approvals.requestedBy': 'Requested by',
   'modules.approvals.step': 'Step',
