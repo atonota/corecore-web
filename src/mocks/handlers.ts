@@ -11,6 +11,7 @@ import { resetSettingsState, settingsHandlers } from './settings';
 import { isEmailShape, resetUserAdminState, userAdminHandlers } from './user-admin';
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
+import { approvalsHandlers, resetApprovalsState } from './approvals';
 import {
   customizationHandlers,
   customizationScenarioHandlers,
@@ -330,6 +331,7 @@ export function resetMockState(): void {
   resetSettingsState();
   resetIdentityState();
   resetDataTransferState();
+  resetApprovalsState();
   connectionSecrets.clear();
   gatewayCalls.save = [];
   gatewayCalls.check = [];
@@ -889,6 +891,8 @@ export const handlers = [
     signedIn: () => mockState.signedIn,
     listRows,
   }),
+  // CW-P83 pending approvals, apply_workflow and add_comment (`./approvals.ts`).
+  ...approvalsHandlers({ guard, message, apiError }),
   // CW-P41 sample account type with hidden fields. Comes before the generic schema endpoint.
   ...supportShareHandlers({ guard, message }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>
