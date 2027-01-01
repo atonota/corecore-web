@@ -161,6 +161,15 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./billing/Page'),
   },
   {
+    // Party account (CW-P59): invoices, payments and the server's outstanding amount per party.
+    id: 'party-account',
+    path: '/party-account',
+    label: { en: 'Party account', tr: 'Cari hesap' },
+    requires: ['Payment Entry'],
+    excludes: TENANT_ONLY,
+    load: () => import('./party-account/Page'),
+  },
+  {
     // The reseller's linked customers (G-169, G-170). A tenant account cannot read the link record.
     id: 'customers',
     path: '/customers',

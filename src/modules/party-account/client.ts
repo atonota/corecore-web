@@ -23,7 +23,7 @@ function isAmount(value: unknown): value is Amount {
 
 /** AI contract: read all authorized pages. Never turn denied or malformed data into an empty list. */
 async function listRecords<T>(
-  api: ApiClient,
+  api: Pick<ApiClient, 'requestDocument'>,
   doctype: string,
   filters: Record<string, string>,
   fields: string[],
@@ -87,9 +87,31 @@ function payment({ name, posting_date, paid_amount, paid_from_account_currency }
   return { name, posting_date, paid_amount, paid_from_account_currency };
 }
 
+/** AI contract: first page of readable parties matching the title search; the server filters. */
+export async function searchParties(
+  api: Pick<ApiClient, 'requestDocument'>,
+  type: 'Customer' | 'Supplier',
+  search: string,
+  signal?: AbortSignal,
+) {
+  const response = await api.requestDocument({
+    method: 'GET',
+    path: '/api/method' + method,
+    query: { doctype: type, search, limit_page_length: String(pageSize) },
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) throw response.error;
+  const page = isRow(response.body) && response.body['message'];
+  if (!Array.isArray(page)) throw invalidResponse();
+  return page.map((row: unknown) => {
+    if (!isRow(row) || typeof row['name'] !== 'string') throw invalidResponse();
+    return row['name'];
+  });
+}
+
 /** AI contract: read one selected party under the caller's tenant session and field permissions. */
 export async function readPartyAccount(
-  api: ApiClient,
+  api: Pick<ApiClient, 'requestDocument'>,
   type: 'Customer' | 'Supplier',
   party: string,
   signal?: AbortSignal,
