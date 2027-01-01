@@ -1,5 +1,5 @@
 import { ArrowClockwise } from '@phosphor-icons/react';
-import { Button, theme } from 'antd';
+import { Button, Flex, theme } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 
@@ -36,7 +36,15 @@ export default function CollectionRoute({
   const m = useMessage();
   const { module = '', doctype = '' } = useParams();
   // The list query travels with the record address, so a shared record link and Back keep the list as it was.
-  const { search } = useLocation();
+  const { search, state } = useLocation();
+  const [expanded, setExpanded] = useState(false);
+  const quick = state?.quickAdd === true && !expanded;
+  const [opener, setOpener] = useState<'quick' | 'new'>();
+  function start(mode: 'quick' | 'new') {
+    setOpener(mode);
+    setExpanded(false);
+    void navigate(routes.newRecord(module, doctype), { state: { quickAdd: mode === 'quick' } });
+  }
   const Title = embedded ? 'h2' : 'h1';
   const viewData = useViewData();
   const names = useDisplayNames();
@@ -175,11 +183,29 @@ export default function CollectionRoute({
   if (creating) {
     return (
       <div className="shell-page">
-        <div className="shell-body">
+        <div className={quick ? 'shell-body shell-form' : 'shell-body'}>
           {creation && allowed === undefined ? (
             <p role="status">{m('shell.state.loading')}</p>
           ) : creation && allowed ? (
-            <creation.Form key={accessKey} module={module} doctype={doctype} />
+            <>
+              <Flex wrap gap="small">
+                {state?.quickAdd === true && (
+                  <Button autoFocus aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
+                    {m('collection.action.fullPage')}
+                  </Button>
+                )}
+                <Button
+                  autoFocus={!state?.quickAdd}
+                  onClick={() => {
+                    if (opener) void navigate(-1);
+                    else void navigate(routes.collection(module, doctype), { replace: true });
+                  }}
+                >
+                  {m('collection.bulk.cancel')}
+                </Button>
+              </Flex>
+              <creation.Form key={accessKey} module={module} doctype={doctype} />
+            </>
           ) : (
             <p role="alert">{m('record.unauthorizedTitle')}</p>
           )}
@@ -192,13 +218,14 @@ export default function CollectionRoute({
     <div className="shell-page">
       <div className="shell-body">
         {allowed && (
-          <Button
-            type="primary"
-            style={{ alignSelf: 'flex-start' }}
-            onClick={() => void navigate(routes.newRecord(module, doctype))}
-          >
-            {m('collection.action.newRecord')}
-          </Button>
+          <Flex wrap gap="small">
+            <Button type="primary" autoFocus={opener === 'new'} onClick={() => start('new')}>
+              {m('collection.action.newRecord')}
+            </Button>
+            <Button autoFocus={opener === 'quick'} onClick={() => start('quick')}>
+              {m('collection.action.quickAdd')}
+            </Button>
+          </Flex>
         )}
         {/* The CollectionView heading is at h2 level. The shell provides the page's h1. */}
         {!embedded && <h1 className="shell-vh">{title}</h1>}
