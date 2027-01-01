@@ -39,6 +39,10 @@ const ANTD_X_MOCK_TESTS = [
   'src/shell/sidebar/SidebarWideFailed.test.tsx',
 ];
 
+/** A file of the react-router production build. */
+const routerBuild = (file: string) =>
+  fileURLToPath(new URL(`./node_modules/react-router/dist/production/${file}`, import.meta.url));
+
 export default defineConfig(({ mode }) => {
   // Local backend: if `VITE_DEV_BACKEND` is set, Frappe paths are proxied to it (vite/dev-backend.ts).
   const env = loadEnv(mode, process.cwd(), 'VITE_');
@@ -74,6 +78,14 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
         '@design-source': fileURLToPath(new URL('./design/source', import.meta.url)),
+        // The package's default export is its development build with warnings. The production
+        // build has the same code without them (smaller JS total, CW-P201). Tests keep warnings.
+        ...(mode === 'production'
+          ? {
+              'react-router/dom': routerBuild('dom-export.mjs'),
+              'react-router': routerBuild('index.mjs'),
+            }
+          : {}),
       },
     },
     build: {
@@ -176,7 +188,7 @@ export default defineConfig(({ mode }) => {
                     // entry chunk and the two chunks would import each other.
                     {
                       name: 'account-pages',
-                      test: /src\/(?:modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)|modules\/idempotent-action|api\/idempotency)/,
+                      test: /src\/(?:modules\/(?:billing|settings|site-plan|party-account)\/(?!live-config|.*onsent)|modules\/idempotent-action|api\/idempotency)/,
                       includeDependenciesRecursively: false,
                     },
                     // The two AI module pages share their model code.

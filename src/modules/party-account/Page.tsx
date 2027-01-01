@@ -1,6 +1,5 @@
 // Party account (CW-P59): pick a customer or supplier, then read its invoices and payments.
 // The outstanding amount comes from the server. The panel never computes a balance.
-import { Alert } from 'antd';
 import { useId, useMemo, useState } from 'react';
 
 import { useFormat, useMessage, type MessageKey } from '@/app/locale';
@@ -14,69 +13,70 @@ import { readPartyAccount, searchParties } from './client';
 type PartyType = 'Customer' | 'Supplier';
 type Account = Awaited<ReturnType<typeof readPartyAccount>>;
 
-/** AI contract: one movement row; every value is already a display string. */
-function Row({ id, cells }: { id: string; cells: [MessageKey, string, string?][] }) {
+type Cell = [MessageKey, string, string?];
+
+/** AI contract: one titled list; every cell is already a display string. */
+function Movements({ title, rows }: { title: string; rows: [string, Cell[]][] }) {
   const m = useMessage();
   return (
-    <li className="module-record">
-      <h3>{id}</h3>
-      <dl>
-        {cells.map(([label, value, testId]) => (
-          <div key={label}>
-            <dt>{m(label)}</dt>
-            <dd data-testid={testId}>{value}</dd>
-          </div>
+    <Section title={title}>
+      <ul className="module-records">
+        {rows.map(([id, cells]) => (
+          <li key={id} className="module-record">
+            <h3>{id}</h3>
+            <dl>
+              {cells.map(([label, value, testId]) => (
+                <div key={label}>
+                  <dt>{m(label)}</dt>
+                  <dd data-testid={testId}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
         ))}
-      </dl>
-    </li>
+      </ul>
+    </Section>
   );
 }
 
 /** AI contract: draws the server rows as they are; no sums and no derived remainder. */
-function Movements({ account }: { account: Account }) {
+function AccountView({ account: { invoices, payments } }: { account: Account }) {
   const m = useMessage();
   const f = useFormat();
   const money = (value: number | string, code: string) => f.money(Number(value), code);
-  if (account.invoices.length === 0 && account.payments.length === 0)
+  const date = (row: { posting_date: string }): Cell => [
+    'modules.partyAccount.date',
+    f.date(row.posting_date),
+  ];
+  if (!invoices.length && !payments.length)
     return <p role="status">{m('modules.partyAccount.empty')}</p>;
   return (
     <>
-      <Section title={m('modules.partyAccount.invoices')}>
-        <ul className="module-records">
-          {account.invoices.map((row) => (
-            <Row
-              key={row.name}
-              id={row.name}
-              cells={[
-                ['modules.partyAccount.date', f.date(row.posting_date)],
-                ['modules.partyAccount.total', money(row.grand_total, row.currency)],
-                [
-                  'modules.partyAccount.outstanding',
-                  money(row.outstanding_amount, row.currency),
-                  `outstanding-${row.name}`,
-                ],
-              ]}
-            />
-          ))}
-        </ul>
-      </Section>
-      <Section title={m('modules.partyAccount.payments')}>
-        <ul className="module-records">
-          {account.payments.map((row) => (
-            <Row
-              key={row.name}
-              id={row.name}
-              cells={[
-                ['modules.partyAccount.date', f.date(row.posting_date)],
-                [
-                  'modules.partyAccount.paid',
-                  money(row.paid_amount, row.paid_from_account_currency),
-                ],
-              ]}
-            />
-          ))}
-        </ul>
-      </Section>
+      <Movements
+        title={m('modules.partyAccount.invoices')}
+        rows={invoices.map((row) => [
+          row.name,
+          [
+            date(row),
+            ['modules.partyAccount.total', money(row.grand_total, row.currency)],
+            [
+              'modules.partyAccount.outstanding',
+              money(row.outstanding_amount, row.currency),
+              'outstanding-' + row.name,
+            ],
+          ],
+        ])}
+      />
+      <Movements
+        title={m('modules.partyAccount.payments')}
+        rows={payments.map((row) => [
+          row.name,
+          [
+            date(row),
+            ['modules.partyAccount.paid', money(row.paid_amount, row.paid_from_account_currency)],
+          ],
+        ])}
+      />
     </>
   );
 }
@@ -128,13 +128,14 @@ export default function PartyAccountPage() {
           onChange={setParty}
           options={names.map((name) => ({ value: name, label: name }))}
         />
-        {parties.state.status === 'error' && (
-          <Alert role="alert" type="error" message={m(`modules.common.${parties.state.error}`)} />
-        )}
       </div>
-      {party ? (
+      {parties.state.status === 'error' ? (
+        <ResourceView state={parties.state} retry={parties.refresh}>
+          {() => null}
+        </ResourceView>
+      ) : party ? (
         <ResourceView state={account.state} retry={account.refresh}>
-          {(data) => <Movements account={data} />}
+          {(data) => <AccountView account={data} />}
         </ResourceView>
       ) : (
         <p>{m('modules.partyAccount.choose')}</p>
