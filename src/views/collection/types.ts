@@ -29,7 +29,6 @@ type CollectionViews = Partial<
   >
 >;
 export interface CollectionDefinition {
-  views?: CollectionViews;
   label: string;
   sensitivity: Sensitivity;
   doctype: string;
@@ -41,6 +40,8 @@ export interface CollectionDefinition {
   startField?: string;
   endField?: string;
   durationField?: string;
+  /** Effective module view declarations, or views the readable schema can fill (`withSchemaViews`). */
+  views?: CollectionViews | readonly ViewType[];
 }
 export interface ViewRoles {
   views?: CollectionViews;

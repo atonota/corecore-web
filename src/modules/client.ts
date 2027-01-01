@@ -1,4 +1,5 @@
 import type { ApiClient } from '../api';
+import type { createAppModulesClient } from './app-modules/client';
 import { buildBillingLiveConfig, type BillingLiveConfig } from './billing/live-config';
 import { buildPlanLiveConfig, type PlanLiveConfig } from './site-plan/live-config';
 import type { AdminClient, ModuleClient } from './runtime';
@@ -129,7 +130,9 @@ export function createModuleClient(
     billing: buildBillingLiveConfig(),
     plans: buildPlanLiveConfig(),
   },
-): ModuleClient {
+): Omit<ModuleClient, 'appModules'> & {
+  appModules: () => Promise<ReturnType<typeof createAppModulesClient>>;
+} {
   const billing = options.billing;
   // Without an access path the production bundle carries no plan client (`site-plan/live-config.ts`).
   const plans = import.meta.env.MODE === 'production' ? undefined : options.plans;

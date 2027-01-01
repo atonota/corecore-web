@@ -118,6 +118,9 @@ function useNarrow(ref: RefObject<HTMLElement | null>) {
   }, [ref]);
   return narrow;
 }
+function isSchemaViewList(views: CollectionDefinition['views']): views is readonly ViewType[] {
+  return Array.isArray(views);
+}
 export interface CollectionViewProps {
   definition: CollectionDefinition;
   /** Title shown instead of `definition.label`. A new title does not load the list again. */
@@ -217,22 +220,25 @@ export function CollectionView({
     () => readQuery(params, definition, savedViews),
     [params, definition, savedViews],
   );
+  // Views the list may open: module view declarations, else readable schema views (CW-P190) or experimental fallback.
   const viewOptions = useMemo(
     () =>
       collectionViewOptions.filter(({ value }) => {
         if (value === 'table') return true;
-        if (!definition.views) return enableExperimentalCollectionViews;
-        const view = definition.views[value as ViewType];
+        const declaredViews = definition.views;
+        if (!declaredViews) return enableExperimentalCollectionViews;
+        if (isSchemaViewList(declaredViews)) {
+          return enableExperimentalCollectionViews || declaredViews.includes(value as ViewType);
+        }
+        const view = declaredViews[value as ViewType];
         return view?.providerAvailable === true && view.allowed === true;
       }),
     [definition.views, enableExperimentalCollectionViews],
   );
+  const viewOpen = viewOptions.some(({ value }) => value === requestedQuery.view);
   const query = useMemo(
-    () =>
-      viewOptions.some(({ value }) => value === requestedQuery.view)
-        ? requestedQuery
-        : { ...requestedQuery, view: 'table' as const },
-    [requestedQuery, viewOptions],
+    () => (viewOpen ? requestedQuery : { ...requestedQuery, view: 'table' as const }),
+    [requestedQuery, viewOpen],
   );
   // The address only names a view that is not known yet. The query is unknown, so nothing is requested.
   const waiting = savedViewsStatus === 'loading' && namesOnlySavedView(params);
@@ -539,9 +545,7 @@ export function CollectionView({
               </Button>
             )}
           </div>
-          {requestedQuery.view !== query.view && (
-            <p role="status">{text('collection.viewType.disabled')}</p>
-          )}
+          {!viewOpen && <p role="status">{text('collection.viewType.disabled')}</p>}
         </div>
         <div className="collection-filterbar" data-collection-part="filters">
           <div id={filterPanelId} ref={filterPanelRef} hidden={filtersHidden}>
