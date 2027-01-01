@@ -1,4 +1,6 @@
-import { Checkbox } from 'antd';
+import { Button, Checkbox } from 'antd';
+import { useState } from 'react';
+import { RecordSheet } from './RecordSheet';
 
 import { useFormat } from '@/app/locale';
 import { useDisplayNames } from '@/shell/display-names';
@@ -24,6 +26,8 @@ export function TableView({
   /** If given, the record name (`name` column) links to the record. */
   recordHref?: ((name: string) => string) | undefined;
 }) {
+  const [preview, setPreview] = useState<{ name: string; trigger: HTMLElement }>();
+  const openRow = rows.find((row) => row.name === preview?.name);
   const text = useCollectionText();
   const format = useFormat();
   const names = useDisplayNames();
@@ -65,6 +69,7 @@ export function TableView({
                 )}
               </th>
             ))}
+            {recordHref && <th scope="col">{text('collection.action.preview')}</th>}
           </tr>
         </thead>
         <tbody>
@@ -102,10 +107,33 @@ export function TableView({
                   )}
                 </td>
               ))}
+              {recordHref && (
+                <td>
+                  <Button
+                    aria-haspopup="dialog"
+                    onClick={(event) =>
+                      setPreview({ name: row.name, trigger: event.currentTarget })
+                    }
+                  >
+                    {text('collection.action.preview')}
+                  </Button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
+      {preview && openRow && recordHref && (
+        <RecordSheet
+          definition={definition}
+          row={openRow}
+          recordHref={recordHref}
+          onClose={(opened) => {
+            setPreview(undefined);
+            if (!opened) preview.trigger.focus();
+          }}
+        />
+      )}
     </div>
   );
 }

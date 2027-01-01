@@ -6,11 +6,12 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { ModuleRegistration } from '@/modules/registry';
 import { COMPACT_QUERY } from '@/shell/layout/useMedia';
 import CollectionRoute from '@/shell/pages/CollectionRoute';
-import RecordPage from '@/shell/pages/RecordPage';
+import { collectionRoutes } from '@/shell/routes';
 import {
   DEFAULT_RECORD_LAYOUT,
   RECORD_COMPACT_QUERY,
@@ -21,6 +22,23 @@ import type { RecordAddress, ShellViewData } from '@/shell/view-data';
 import { ViewDataProvider } from '@/shell/view-data';
 import { CollectionError, type CollectionSource } from '@/views/collection';
 import { sampleDefinition } from '@/views/collection/sample';
+
+vi.mock('@/modules/registry', async (original) => {
+  const registry = await original<{ moduleRegistrations: readonly ModuleRegistration[] }>();
+  const sample = registry.moduleRegistrations[0];
+  return {
+    ...registry,
+    moduleRegistrations: [
+      ...registry.moduleRegistrations,
+      { ...sample, path: '/ui01', id: 'ui01', recordLayout: 'side' },
+      { ...sample, path: '/unknown', id: 'unknown', recordLayout: 'floating' },
+    ],
+  };
+});
+
+const recordRoute = collectionRoutes.find(({ path }) => path === '/:module/:doctype/:name');
+if (!recordRoute) throw new Error('Missing record route');
+const { default: RecordPage } = await recordRoute.load();
 
 /** Controllable `matchMedia`: only the phone shell query follows `compact`. */
 let compact = false;
@@ -280,5 +298,35 @@ describe('VIEW-13 kayıt yerleşimi', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Kapat' }));
     await screen.findByRole('link', { name: 'ORNEK-0002' });
     expect(document.title).not.toBe('corecore');
+  });
+});
+
+describe('UI01 modül yerleşimi', () => {
+  it.each([
+    ['ui01', 'side'],
+    ['administration', 'tab'],
+    ['unknown', 'page'],
+  ])('%s modülünde satır %s yerleşimini açar', async (module, layout) => {
+    const list = LIST.replace('satis', module);
+    const address = RECORD.replace('satis', module);
+    mount(data(), [list]);
+    fireEvent.click(await screen.findByRole('link', { name: 'ORNEK-0001' }));
+    const form = screen.getByLabelText('Taslak');
+    expect(form.closest('[data-record-layout]')).toHaveAttribute('data-record-layout', layout);
+    expect(screen.getByTestId('where')).toHaveTextContent(address);
+    if (layout === 'side') await screen.findByRole('link', { name: 'ORNEK-0002' });
+    else expect(document.querySelector('[data-record-part="list"]')).toBeNull();
+    fireEvent.change(form, { target: { value: 'taslak' } });
+    setCompact(true);
+    expect(form.closest('[data-record-layout]')).toHaveAttribute('data-record-layout', 'page');
+    expect(screen.getByLabelText('Taslak')).toHaveValue('taslak');
+    expect(screen.getByTestId('where')).toHaveTextContent(address);
+    setCompact(false);
+    if (layout === 'tab') {
+      expect(screen.getByRole('radio', { name: 'Form' })).toBeChecked();
+      fireEvent.click(screen.getByRole('radio', { name: 'Kayıtlar' }));
+    } else fireEvent.click(screen.getByRole('link', { name: 'Kapat' }));
+    expect(screen.getByTestId('where')).toHaveTextContent(list);
+    await screen.findByRole('link', { name: 'ORNEK-0001' });
   });
 });

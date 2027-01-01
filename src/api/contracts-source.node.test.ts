@@ -93,6 +93,18 @@ describe('sözleşme kopyasının kaynağı', () => {
     expect(contract('platform_core-access')).toContain(path);
   });
 
+  // CW-P207: CC-P410 pending approvals from every module, copied from its own commit.
+  it('onay sözleşmesi kendi commit satırıyla kopyalanır', () => {
+    const row = source.files.find((file) =>
+      file.path.endsWith('platform_core-approvals.openapi.yaml'),
+    );
+    expect((row as { commit?: string } | undefined)?.commit).toMatch(/^[0-9a-f]{40}$/);
+    expect(contract('platform_core-approvals')).toContain(
+      '/platform_core.pending_approvals.list_pending_approvals:',
+    );
+    expect(contract('platform_core-approvals')).toContain('next_cursor');
+  });
+
   // AJA-833: reseller endpoints.
   it.each([
     '/platform_core.api.reseller.list_customers:',
