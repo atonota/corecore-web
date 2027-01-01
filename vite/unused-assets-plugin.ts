@@ -56,6 +56,9 @@ export const UNUSED_PARTS = [
   ['table/hooks/useFilter/index.js', './FilterDropdown', 'no-table-filter-menu'],
   ['upload/Upload.js', './UploadList', 'no-upload-list'],
   ['color-picker/ColorPickerPanel.js', './components/PanelPresets', 'no-color-presets'],
+  ['typography/Base/index.js', '../Editable', 'no-typography-edit'],
+  ['typography/Base/index.js', './CopyBtn', 'no-typography-copy'],
+  ['typography/Base/index.js', '../hooks/useCopyClick', 'no-typography-copy-click'],
 ] as const;
 
 /** The small file that stands in for a library file the panel never runs, or null. */
