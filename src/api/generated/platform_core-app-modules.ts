@@ -87,7 +87,7 @@ export interface paths {
      * Runs one public action of an enabled module on the current site.
      * @description The endpoint needs an open Frappe session. A request without a session gets 403 and `PermissionError`.
      *     The module must be installed on the site of the request.
-     *     The site config must list the module's app in `sdk_enabled_apps`, and any subscription-managed app under `platform_subscriptions` must hold active plan capabilities on the server (CC-P253). Workspace visibility never grants endpoint access.
+     *     The site config must list the module's app in `sdk_enabled_apps` and must not close it in `closed_app_modules`; core apps (`frappe` and `platform_core`) never register as modules, and any subscription-managed app under `platform_subscriptions` must hold active plan capabilities on the server (CC-P253). Workspace visibility never grants endpoint access.
      *     The app declares the module in its `sdk_modules` hook with a `module_class` path.
      *     The module class extends `platform_core.sdk.Module` and lists its public methods in `actions`.
      *     The server calls the method only when both the hook and the class list the action.
@@ -197,6 +197,14 @@ export interface paths {
      *     Screens come from the `app_module_screens` hook of each app.
      *     Help topics come from the `app_module_help_topics` hook of each app.
      *     The server returns only the `id` and `title` of each entry. Other keys in a hook entry are dropped.
+     *     A screen entry may also be versioned (CC-P404). It then declares `route`, `file`, `version` and `sha256`, and may declare `permission`.
+     *     The server returns these five fields. A screen with only `id` and `title` keeps the old form.
+     *     `file` must be a `.js` or `.mjs` file in the declaring app's own public folder, written as `/assets/<app>/<path>`.
+     *     The server reads the file on this site and compares its SHA-256 digest with `sha256`.
+     *     An address of another site, of another app or outside the app folder is refused.
+     *     A refused screen is left out of `screens` and appears in `rejected_screens` with a reason code.
+     *     `permission` is a short name in the app's name space. The server returns the full name, for example `sample.read`.
+     *     A screen with a permission is listed only when the user has the role of that full name.
      *     Tools come from the `ai_tools` registry. The server lists only the tools the user's roles may see.
      *     A list is empty when the app declares nothing.
      *
@@ -206,7 +214,11 @@ export interface paths {
      *     `closed_by_site` means a site owner closed the module and the market rule allows it.
      *
      *     The response is never cached. It carries `Cache-Control: private, no-store` and `Vary: Cookie, Authorization`.
-     *     Only GET is accepted. The request has no parameters and no body.
+     *     Only GET is accepted. The request has no body.
+     *     The optional `version` query parameter names the manifest version the client requires (CC-P464).
+     *     A client without `version` and a client with `version=1` get the same version 1 fields.
+     *     The server ignores other query parameters. It ignores unknown keys of a hook entry too.
+     *     Any other `version` is refused with 400 and `UnsupportedManifestVersion` after the session check and before any app data is read.
      *     The limit is 120 requests per minute per signed-in user. Over the limit the server returns 429.
      *     The endpoint does not change data. The endpoint does not do paid work.
      */
@@ -536,7 +548,9 @@ export interface components {
       help_topics: components['schemas']['Entry'][];
       /** @description Installed app name. */
       name: string;
-      screens: components['schemas']['Entry'][];
+      /** @description Screen declarations the server refused (CC-P404). The key is absent when nothing is refused. */
+      rejected_screens?: components['schemas']['RejectedScreen'][];
+      screens: (components['schemas']['Entry'] | components['schemas']['VersionedScreen'])[];
       tools: {
         name: string;
       }[];
@@ -622,6 +636,46 @@ export interface components {
       module: string;
       /** @enum {string} */
       reason: 'market_not_allowed' | 'market_blocked' | 'market_unknown';
+    };
+    RejectedScreen: {
+      id: string;
+      /**
+       * @description Why the server refused the declaration.
+       *     `external_file`: the file is a full URL or another site's address.
+       *     `foreign_app_file`: the file belongs to another app.
+       *     `file_outside_app`: the file leaves the app's public folder through a link.
+       *     `invalid_file`, `missing_file`, `file_too_large`: the file path is not a script, does not exist or is too large.
+       *     `digest_mismatch`: the file content does not match `sha256`.
+       *     `invalid_route`, `invalid_version`, `invalid_digest`, `invalid_permission`: the field is not valid.
+       * @enum {string}
+       */
+      reason:
+        | 'external_file'
+        | 'foreign_app_file'
+        | 'file_outside_app'
+        | 'invalid_file'
+        | 'missing_file'
+        | 'file_too_large'
+        | 'digest_mismatch'
+        | 'invalid_route'
+        | 'invalid_version'
+        | 'invalid_digest'
+        | 'invalid_permission';
+    };
+    /** @description A panel screen with its route, file, version, file digest and permission (CC-P404). */
+    VersionedScreen: {
+      /** @description Script in the declaring app's public folder on this site. */
+      file: string;
+      id: string;
+      /** @description Full permission name the user needs. Null means every signed-in user sees the screen. */
+      permission: string | null;
+      /** @description Panel path of the screen. */
+      route: string;
+      /** @description SHA-256 digest of the file in lower-case hex. The server checked it against the file. */
+      sha256: string;
+      title: string;
+      /** @description Semantic version of the screen file. */
+      version: string;
     };
   };
   responses: never;
@@ -937,7 +991,10 @@ export interface operations {
   };
   getAppModuleManifest: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Manifest version the client requires. Only `1` is supported. Without it the server builds version 1. */
+        version?: '1';
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -959,6 +1016,15 @@ export interface operations {
           'application/json': {
             message: components['schemas']['Manifest'];
           };
+        };
+      };
+      /** @description The required `version` is not supported. The `exc_type` value is `UnsupportedManifestVersion`. The message names the supported versions. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FrappeError'];
         };
       };
       /** @description The session cookie belongs to an expired or closed session. The `exc_type` value is `SessionExpired`. */

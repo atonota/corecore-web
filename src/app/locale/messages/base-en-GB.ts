@@ -1,4 +1,7 @@
 export const base = {
+  'collection.action.fullPage': 'Full page',
+  'collection.action.preview': 'Preview',
+  'collection.action.quickAdd': 'Quick add',
   'collection.action.leaveDraft': 'Leave this form and discard the new record?',
   'collection.action.newRecord': 'New record',
   'collection.savedView.failed': 'Saved views could not be loaded.',

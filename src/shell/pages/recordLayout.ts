@@ -1,21 +1,21 @@
 import { type RefObject, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
-/**
- * Record layout (VIEW-13, CW-P150). The layout engine's fixed default lives here.
- * `side`: on a wide screen the record opens beside its list. `page`: the record is a full page.
- * Choosing another layout belongs to the UI01 layout contract; this card only fixes the default.
- */
-export type RecordLayout = 'side' | 'page';
+import type { ModuleRegistration } from '@/modules/registry';
+
+export type RecordLayout = NonNullable<ModuleRegistration['recordLayout']>;
 
 export const DEFAULT_RECORD_LAYOUT: RecordLayout = 'side';
 
-/**
- * The layout of the record route. A phone (the shell's compact query, so 320 px too) always gets the full page.
- * So does a box without room for both columns (`useRecordRoom`).
- * Without a list connection there is nothing to show beside the record, so it is a full page as well.
- */
-export function recordLayout(compact: boolean, list: boolean): RecordLayout {
-  return compact || !list ? 'page' : DEFAULT_RECORD_LAYOUT;
+/** Only the split view needs room for two columns. Unrecognized declarations fail closed. */
+export function recordLayout(
+  compact: boolean,
+  list: boolean,
+  layout: unknown = DEFAULT_RECORD_LAYOUT,
+  room = true,
+): RecordLayout {
+  if (compact || !list) return 'page';
+  if (layout === 'tab') return 'tab';
+  return layout === 'side' && room ? 'side' : 'page';
 }
 
 /**

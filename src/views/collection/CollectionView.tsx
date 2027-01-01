@@ -43,6 +43,7 @@ import {
   namesOnlySavedView,
   readQuery,
   toListRequest,
+  viewTypes,
   writeQuery,
 } from './query';
 import { listShareState } from './share';
@@ -220,12 +221,12 @@ export function CollectionView({
     () => readQuery(params, definition, savedViews),
     [params, definition, savedViews],
   );
+  // Views the list may open: all with the experimental switch, else those the readable schema fills (CW-P190).
+  const views = enableExperimentalCollectionViews ? viewTypes : (definition.views ?? ['table']);
+  const viewOpen = views.includes(requestedQuery.view);
   const query = useMemo(
-    () =>
-      enableExperimentalCollectionViews
-        ? requestedQuery
-        : { ...requestedQuery, view: 'table' as const },
-    [requestedQuery, enableExperimentalCollectionViews],
+    () => (viewOpen ? requestedQuery : { ...requestedQuery, view: 'table' as const }),
+    [requestedQuery, viewOpen],
   );
   // The address only names a view that is not known yet. The query is unknown, so nothing is requested.
   const waiting = savedViewsStatus === 'loading' && namesOnlySavedView(params);
@@ -470,19 +471,18 @@ export function CollectionView({
                 )}
             </p>
           )}
-          {(!narrow || enableExperimentalCollectionViews) && (
+          {(!narrow || views.length > 1) && (
             <label className="collection-view-type">
               <span>{text('collection.viewType.label')}</span>
               <Select
                 aria-label={text('collection.viewType.label')}
                 value={query.view}
-                options={(enableExperimentalCollectionViews
-                  ? collectionViewOptions
-                  : collectionViewOptions.filter((option) => option.value === 'table')
-                ).map((option) => ({
-                  value: option.value,
-                  label: text(`collection.viewType.option.${option.value as ViewType}`),
-                }))}
+                options={collectionViewOptions
+                  .filter((option) => views.includes(option.value as ViewType))
+                  .map((option) => ({
+                    value: option.value,
+                    label: text(`collection.viewType.option.${option.value as ViewType}`),
+                  }))}
                 onChange={(view: ViewType) => {
                   update({ view, page: query.page });
                 }}
@@ -535,9 +535,7 @@ export function CollectionView({
               </Button>
             )}
           </div>
-          {!enableExperimentalCollectionViews && requestedQuery.view !== 'table' && (
-            <p role="status">{text('collection.viewType.disabled')}</p>
-          )}
+          {!viewOpen && <p role="status">{text('collection.viewType.disabled')}</p>}
         </div>
         <div className="collection-filterbar" data-collection-part="filters">
           <div id={filterPanelId} ref={filterPanelRef} hidden={filtersHidden}>
