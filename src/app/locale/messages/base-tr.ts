@@ -1,4 +1,7 @@
 export const base = {
+  'collection.action.fullPage': 'Tam sayfa',
+  'collection.action.preview': 'Önizle',
+  'collection.action.quickAdd': 'Hızlı ekle',
   'collection.action.leaveDraft': 'Kaydetmeden çıkmak istiyor musunuz?',
   'collection.action.newRecord': 'Yeni kayıt',
   'collection.savedView.failed': 'Kayıtlı görünümler yüklenemedi.',
