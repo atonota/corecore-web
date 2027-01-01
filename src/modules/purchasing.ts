@@ -6,13 +6,16 @@ import type { MessageKey } from '@/app/locale';
  */
 export const PURCHASING_MODULE = 'buying';
 
-export const PURCHASING_SECTION_LABEL: MessageKey = 'modules.purchasing.section';
+export const PURCHASING_SECTION_LABEL: MessageKey = 'modules.buying.section';
 
-export const purchasingDocuments: readonly { doctype: string; labelKey: MessageKey }[] = [
-  { doctype: 'Supplier', labelKey: 'modules.purchasing.supplier' },
-  { doctype: 'Request for Quotation', labelKey: 'modules.purchasing.requestForQuotation' },
-  { doctype: 'Purchase Order', labelKey: 'modules.purchasing.purchaseOrder' },
-  { doctype: 'Purchase Invoice', labelKey: 'modules.purchasing.purchaseInvoice' },
+/** Pairs of type name and catalogue key, in menu order. */
+export const purchasingDocuments: readonly (readonly [doctype: string, labelKey: MessageKey])[] = [
+  ['Supplier', 'modules.buying.supplier'],
+  ['Request for Quotation', 'modules.buying.rfq'],
+  ['Purchase Order', 'modules.buying.order'],
+  ['Purchase Invoice', 'modules.buying.invoice'],
 ];
 
-export const PURCHASING_DOCTYPES: readonly string[] = purchasingDocuments.map((d) => d.doctype);
+export const PURCHASING_DOCTYPES: readonly string[] = purchasingDocuments.map(
+  ([doctype]) => doctype,
+);

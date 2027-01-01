@@ -15,9 +15,9 @@ type BootstrapSidebar = Awaited<ReturnType<ApiClient['getBootstrap']>>['sidebars
  * Example: `sales-invoice` -> `Sales Invoice`.
  */
 export function doctypeFromSlug(slug: string): string {
-  const decoded = decodeURIComponent(slug).trim();
-  // An encoded name with spaces and capitals is already the type name. Example: `Request for Quotation`.
-  if (/\s/.test(decoded) && /\p{Lu}/u.test(decoded)) return decoded.split(/\s+/).join(' ');
+  const decoded = decodeURIComponent(slug);
+  // A capital after a space marks the type name itself. Example: `Request for Quotation`.
+  if (/ \p{Lu}/u.test(decoded)) return decoded;
   return decoded
     .split(/[-\s]+/)
     .filter(Boolean)

@@ -145,10 +145,9 @@ const purchasingNav: NavGroup = {
   label: PURCHASING_SECTION_LABEL,
   labelKey: PURCHASING_SECTION_LABEL,
   icon: Rows,
-  module: PURCHASING_MODULE,
-  children: purchasingDocuments.map(({ doctype, labelKey }) => ({
+  children: purchasingDocuments.map(([doctype, labelKey]) => ({
     kind: 'link',
-    id: `purchasing-${doctype}`,
+    id: doctype,
     label: labelKey,
     labelKey,
     to: routes.collection(PURCHASING_MODULE, doctype),
@@ -157,8 +156,8 @@ const purchasingNav: NavGroup = {
   })),
 };
 
-const isPurchasing = (leaf: NavLeaf) =>
-  (leaf.requires ?? []).some((doctype) => PURCHASING_DOCTYPES.includes(doctype));
+// A menu link needs one type. Example: `requires: ['Purchase Order']`.
+const isPurchasing = (leaf: NavLeaf) => PURCHASING_DOCTYPES.includes(leaf.requires?.[0] ?? '');
 
 const panelPaths = new Set(routeRegistry.map((r) => r.path));
 
@@ -223,9 +222,9 @@ function catalogLabel(
   key: MessageKey,
   language: AppLanguage,
   terms: TenantTerms | null | undefined,
-  intl: ReturnType<typeof localeBundle>['intl'],
 ): string {
   const text = translate(language, key);
+  const intl = localeBundle(language).intl;
   return terms && terms !== getActiveTenantTerms()
     ? applyTenantTerms(text, { terms, intl, context: 'shell', sourceText: translate('en', key) })
     : text;
@@ -237,11 +236,11 @@ export function localizeLeaf(
   language: AppLanguage,
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavLeaf {
-  const intl = localeBundle(language).intl;
   if (leaf.labelKey) {
-    const label = catalogLabel(leaf.labelKey, language, terms, intl);
+    const label = catalogLabel(leaf.labelKey, language, terms);
     return label !== leaf.label ? { ...leaf, label } : leaf;
   }
+  const intl = localeBundle(language).intl;
   const baseLabel = leaf.labels?.[language] ?? leaf.label;
   const label = applyTenantTerms(baseLabel, {
     terms,
@@ -264,7 +263,7 @@ export function localizeNav(
   return entries.map((entry) => {
     if (entry.kind === 'link') return localizeLeaf(entry, language, terms);
     const groupLabel = entry.labelKey
-      ? catalogLabel(entry.labelKey, language, terms, intl)
+      ? catalogLabel(entry.labelKey, language, terms)
       : applyTenantTerms(entry.label, { terms, intl, context: 'shell', glossary });
     return {
       ...entry,
@@ -328,14 +327,7 @@ export function groupNavigation(
   language: AppLanguage = 'tr',
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavigationSection[] {
-  const intl = localeBundle(language).intl;
-  // `translate` already applies the active tenant terms. Other terms are applied here, once.
-  const sectionLabel = (key: MessageKey) => {
-    const text = translate(language, key);
-    return terms && terms !== getActiveTenantTerms()
-      ? applyTenantTerms(text, { terms, intl, context: 'shell', sourceText: translate('en', key) })
-      : text;
-  };
+  const sectionLabel = (key: MessageKey) => catalogLabel(key, language, terms);
   const leaves = localizeNav(entries, language, terms).flatMap((entry) =>
     entry.kind === 'link' ? [entry] : entry.children,
   );
