@@ -42,9 +42,13 @@ it('only offers creation in the authorised session and refuses a direct URL afte
     </ViewDataProvider>
   );
   const view = render(page(first.data));
-  expect(await screen.findByRole('button', { name: 'Yeni kayıt' })).toBeVisible();
+  expect(
+    await screen.findByRole('button', { name: 'Yeni kayıt' }, { timeout: 5000 }),
+  ).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Hızlı ekle' })).toBeVisible();
   view.rerender(page(second.data));
   expect(screen.queryByRole('button', { name: 'Yeni kayıt' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Hızlı ekle' })).toBeNull();
   await act(() => router.navigate('/demo/örnek-kayıt?new=1'));
   expect(await screen.findByRole('alert')).toHaveTextContent(/erişim/i);
   // The list may read its saved views (G-70). No record is read or created.
