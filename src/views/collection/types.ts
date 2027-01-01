@@ -30,6 +30,8 @@ export interface CollectionDefinition {
   startField?: string;
   endField?: string;
   durationField?: string;
+  /** Views the readable schema can fill (`withSchemaViews`). Without it only the table opens. */
+  views?: readonly ViewType[];
 }
 export interface ViewRoles {
   label?: string;
