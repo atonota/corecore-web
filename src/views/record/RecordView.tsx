@@ -546,6 +546,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const [runningAction, setRunningAction] = useState<LifecycleKind | null>(null);
   const [actionResult, setActionResult] = useState<ResultKind | null>(null);
 
+  // G-69: The draft alone, as the latest commit or copy left it. A field action waits for the server,
+  // and an answer can write to the draft during that time.
+  const currentDraft = useRef<Readonly<Record<string, unknown>>>({});
   const requestSeqRef = useRef(0);
   const savingLockRef = useRef(false);
   const contextRef = useRef<NewRecordContext | undefined>(undefined);
@@ -621,6 +624,15 @@ function RecordViewBody(props: RecordViewBodyProps) {
         if (refreshBannerRef.current?.contains(document.activeElement)) titleRef.current?.focus();
         const next = applyNewRecordContext(meta, { name: '' }, contextRef.current).meta;
         setScreenState((prev) => (prev.status === 'ready' ? { ...prev, meta: next } : prev));
+        // CW-P191: a field the role may no longer read leaves the draft. It must not come back later.
+        const readable = new Set(next.schema.fields.map((field) => field.fieldname));
+        const onlyReadable = (draft: Readonly<Record<string, unknown>>) =>
+          Object.keys(draft).every((key) => readable.has(key))
+            ? draft
+            : Object.fromEntries(Object.entries(draft).filter(([key]) => readable.has(key)));
+        currentDraft.current = onlyReadable(currentDraft.current);
+        setDraftEdits((prev) => onlyReadable(prev) as Record<string, unknown>);
+        setFieldErrors((prev) => onlyReadable(prev) as Record<string, string>);
         setMetaRefresh({ failures: 0, retrying: false });
       } catch {
         if (controller.signal.aborted || currentSeq !== requestSeqRef.current) return;
@@ -768,9 +780,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
   // answers can arrive before the next render. The second one must see what the first wrote.
   const currentDoc = useRef<Readonly<Record<string, unknown>>>({});
   const readCurrentDoc = useCallback(() => currentDoc.current, []);
-  // G-69: The draft alone, kept up to date in the same way. A field action waits for the server,
-  // and an answer can write to the draft during that time.
-  const currentDraft = useRef<Readonly<Record<string, unknown>>>({});
 
   const fetchFields = screenState.status === 'ready' ? screenState.meta.schema.fields : NO_FIELDS;
   // G-69: The record that each copied value of the draft came from. A value that the user
@@ -1826,7 +1835,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
             <UploadWaitProvider value={uploadWait}>
               {layout.hasExplicitTabs ? (
                 <Tabs
-                  {...(activeTabKey !== undefined ? { activeKey: activeTabKey } : {})}
+                  {...(activeTabKey !== undefined && layout.tabs.some((t) => t.key === activeTabKey)
+                    ? { activeKey: activeTabKey }
+                    : {})}
                   onChange={(nextKey) => setActiveTabKey(nextKey)}
                   items={layout.tabs.map((tab) => ({
                     key: tab.key,
