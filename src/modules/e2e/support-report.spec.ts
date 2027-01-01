@@ -42,18 +42,19 @@ async function openForm(page: Page) {
 
 /** No sideways overflow, no text below 14 px and no axe finding in the given area. */
 async function expectReadable(page: Page, selector: string) {
-  // Axe reads wrong colours while something still fades in. Endless motion (a spinner) is left out.
+  // Axe reads wrong colours while something still fades in. Finite motion jumps to its end value,
+  // because a slow WebKit frame can start a colour transition after a running count of zero.
+  // Endless motion (a spinner) is left out.
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          document
-            .getAnimations()
-            .filter(
-              (item) =>
-                item.playState === 'running' && item.effect?.getTiming().iterations !== Infinity,
-            ).length,
-      ),
+      page.evaluate(() => {
+        const finite = document.getAnimations().filter((item) => {
+          const end = item.effect?.getComputedTiming().endTime;
+          return typeof end === 'number' && Number.isFinite(end) && item.playState !== 'finished';
+        });
+        for (const item of finite) item.finish();
+        return finite.length;
+      }),
     )
     .toBe(0);
   const layout = await page.evaluate(
@@ -219,6 +220,7 @@ test('says that it waits and opens the buttons when no answer comes', async ({ p
   await expect(dialog.getByText(/^İzin birazdan açılabilir/)).toBeVisible({ timeout: 60_000 });
   await expect(dialog.getByText(/^Yanıt bekliyoruz/)).toHaveCount(0);
   await expect(dialog.getByLabel('Gerekçe')).toHaveValue(REASON);
+  await expect(dialog.getByRole('button', { name: 'Vazgeç' })).toBeEnabled();
   await expectReadable(page, '.atonota-dialog');
   await dialog.getByRole('button', { name: 'Vazgeç' }).click();
   await expect(dialog).toBeHidden();
