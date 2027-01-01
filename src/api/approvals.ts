@@ -74,3 +74,92 @@ export async function listPendingApprovals(
   } while (cursor !== null);
   return items;
 }
+
+// Approve and send back (CW-P208). Both use Frappe's built-in whitelisted methods:
+// `frappe.model.workflow.apply_workflow` and `frappe.desk.form.utils.add_comment`.
+// Frappe reloads the record and throws WorkflowTransitionError (417) when the action
+// is no longer a valid transition, so 417 means someone else changed the state.
+const APPLY_WORKFLOW = '/api/method/frappe.model.workflow.apply_workflow';
+const ADD_COMMENT = '/api/method/frappe.desk.form.utils.add_comment';
+
+/** Outcome of a workflow action. Only `done` may be shown as success. */
+export type WorkflowActionResult =
+  | { kind: 'done' }
+  | { kind: 'state_changed' }
+  | { kind: 'refused'; error: ApiError }
+  | { kind: 'reason_required' }
+  | { kind: 'unknown' };
+
+/** Author fields that Frappe's add_comment requires. */
+export interface CommentAuthor {
+  email: string;
+  name: string;
+}
+
+type DocumentApi = Pick<ApiClient, 'requestDocument'>;
+
+// The server result is unknown on a network error, a timeout or a 5xx response.
+function toFailure(error: unknown): WorkflowActionResult {
+  if (!(error instanceof ApiError) || error.status === 0 || error.status >= 500) {
+    return { kind: 'unknown' };
+  }
+  if (error.status === 417) return { kind: 'state_changed' };
+  return { kind: 'refused', error };
+}
+
+async function post(
+  api: DocumentApi,
+  path: string,
+  body: unknown,
+  signal: AbortSignal | undefined,
+): Promise<WorkflowActionResult> {
+  try {
+    const response = await api.requestDocument({ method: 'POST', path, body, signal });
+    if (!response.ok) return toFailure(response.error);
+    const message = isRecord(response.body) ? response.body.message : undefined;
+    return isRecord(message) ? { kind: 'done' } : { kind: 'unknown' };
+  } catch (error) {
+    return toFailure(error);
+  }
+}
+
+/** Applies a workflow action, for example `Approve`, to a pending record. */
+export function approvePending(
+  api: DocumentApi,
+  item: PendingApproval,
+  action: string,
+  signal?: AbortSignal,
+): Promise<WorkflowActionResult> {
+  const doc = { doctype: item.reference_doctype, name: item.reference_name };
+  return post(api, APPLY_WORKFLOW, { doc, action }, signal);
+}
+
+/**
+ * Sends a record back. The reason is saved as a comment first. Without a reason,
+ * or when the comment is not saved, no workflow action is applied.
+ */
+export async function sendBackPending(
+  api: DocumentApi,
+  item: PendingApproval,
+  action: string,
+  reason: string,
+  author: CommentAuthor,
+  signal?: AbortSignal,
+): Promise<WorkflowActionResult> {
+  const content = reason.trim();
+  if (content === '') return { kind: 'reason_required' };
+  const comment = await post(
+    api,
+    ADD_COMMENT,
+    {
+      reference_doctype: item.reference_doctype,
+      reference_name: item.reference_name,
+      content,
+      comment_email: author.email,
+      comment_by: author.name,
+    },
+    signal,
+  );
+  if (comment.kind !== 'done') return comment;
+  return approvePending(api, item, action, signal);
+}
