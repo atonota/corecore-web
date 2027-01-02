@@ -1,9 +1,4 @@
-// Ready-block catalogue of a Frappe Workspace (CW-P184).
-//
-// Frappe stays the only data owner. Each ready block is a record of a native DocType that the
-// Workspace editor already offers. The list goes through the shared SDK (`listDocuments`, Frappe
-// API v2), so Frappe's own role, record and permission-query checks decide what a user sees.
-// A block type the user may not read gives no blocks. No other error is hidden.
+// Frappe applies tenant and record permissions to each native Workspace source.
 import type { ApiClient, RequestOptions } from './client';
 import { ApiError } from './errors';
 
@@ -31,7 +26,6 @@ export const READY_BLOCK_SOURCES: readonly BlockSource[] = [
 ];
 
 const PAGE_SIZE = 100;
-const MAX_PAGES = 10;
 
 function toBlock(kind: ReadyBlockKind, row: unknown, labelField: string | null): ReadyBlock {
   const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {};
@@ -47,12 +41,13 @@ export function createWorkspaceBlockClient(api: Pick<ApiClient, 'listDocuments'>
   async function readSource(source: BlockSource, options: RequestOptions): Promise<ReadyBlock[]> {
     const fields = source.labelField === null ? ['name'] : ['name', source.labelField];
     const blocks: ReadyBlock[] = [];
-    for (let page = 0; page < MAX_PAGES; page += 1) {
+    const names = new Set<string>();
+    for (;;) {
       let result;
       try {
         result = await api.listDocuments(
           source.doctype,
-          { fields, orderBy: 'name asc', start: page * PAGE_SIZE, limit: PAGE_SIZE },
+          { fields, orderBy: 'name asc', start: blocks.length, limit: PAGE_SIZE },
           options,
         );
       } catch (error) {
@@ -62,7 +57,15 @@ export function createWorkspaceBlockClient(api: Pick<ApiClient, 'listDocuments'>
         }
         throw error;
       }
-      for (const row of result.data) blocks.push(toBlock(source.kind, row, source.labelField));
+      if (result.hasNextPage && !result.data.length) {
+        throw new ApiError({ kind: 'invalid_response', status: 200 });
+      }
+      for (const row of result.data) {
+        const block = toBlock(source.kind, row, source.labelField);
+        if (names.has(block.name)) throw new ApiError({ kind: 'invalid_response', status: 200 });
+        names.add(block.name);
+        blocks.push(block);
+      }
       if (!result.hasNextPage) break;
     }
     return blocks;

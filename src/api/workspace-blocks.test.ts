@@ -13,7 +13,7 @@ const TENANT_A = 'https://kiraci-a.example.test';
 const TENANT_B = 'https://kiraci-b.example.test';
 
 type Role = 'Workspace Manager' | 'Sales User';
-type Rows = Record<string, Record<string, string>[]>;
+type Rows = Record<string, Record<string, string>[] | 'forbidden'>;
 
 // What Frappe returns per tenant and role after its own permission checks.
 const SERVER: Record<string, Record<Role, Rows | 'forbidden'>> = {
@@ -27,7 +27,7 @@ const SERVER: Record<string, Record<Role, Rows | 'forbidden'>> = {
       'Dashboard Chart': [{ name: 'a-sales-trend', chart_name: 'Satış eğilimi' }],
       'Number Card': [],
       'Custom HTML Block': 'forbidden',
-    } as unknown as Rows,
+    },
   },
   [new URL(TENANT_B).host]: {
     'Workspace Manager': {
@@ -76,7 +76,7 @@ function serveTenants() {
       seen.push(url);
       const byRole = SERVER[url.host]?.[role];
       if (byRole === undefined || byRole === 'forbidden') return forbidden();
-      const rows = byRole[String(params.doctype)] as Rows[string] | 'forbidden' | undefined;
+      const rows = byRole[String(params.doctype)];
       if (rows === undefined || rows === 'forbidden') return forbidden();
       return HttpResponse.json({ data: rows, has_next_page: false });
     }),
@@ -87,6 +87,41 @@ function serveTenants() {
 }
 
 describe('createWorkspaceBlockClient.listPermitted (CW-P184)', () => {
+  it('reads past ten pages and discards a source denied on a later page', async () => {
+    serveTenants();
+    mockServer.use(
+      http.get('*/api/v2/document/:doctype', ({ request, params }) => {
+        const start = Number(new URL(request.url).searchParams.get('start'));
+        if (params.doctype === 'Number Card' && start > 0) return forbidden();
+        if (params.doctype === 'Custom HTML Block')
+          return HttpResponse.json({ data: [], has_next_page: false });
+        const data = Array.from({ length: start < 1000 ? 100 : 1 }, (_, i) => ({
+          name: String(start + i).padStart(4, '0'),
+        }));
+        return HttpResponse.json({ data, has_next_page: start < 1000 });
+      }),
+    );
+    const blocks = await client(TENANT_A).listPermitted();
+    expect(blocks).toHaveLength(1001);
+    expect(blocks.every((block, i) => block.kind === 'chart' && Number(block.name) === i)).toBe(
+      true,
+    );
+  });
+
+  it.each([{ data: [] }, { data: [{ name: 'same' }] }])(
+    'rejects non-progressing pages %#',
+    async ({ data }) => {
+      mockServer.use(
+        http.get('*/api/v2/document/:doctype', () =>
+          HttpResponse.json({ data, has_next_page: true }),
+        ),
+      );
+      await expect(client(TENANT_A).listPermitted()).rejects.toMatchObject({
+        kind: 'invalid_response',
+      });
+    },
+  );
+
   it('lists every permitted ready block of each tenant and never reads the other tenant', async () => {
     serveTenants();
 
