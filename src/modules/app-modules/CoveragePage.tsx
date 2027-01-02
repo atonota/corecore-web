@@ -4,7 +4,7 @@
 import { Button } from 'antd';
 import { useCallback, useRef, useState } from 'react';
 
-import { useFormat } from '@/app/locale';
+import { foldCode, useFormat } from '@/app/locale';
 
 import { useModule } from '../context';
 import { failureKind, useRead } from '../data';
@@ -14,35 +14,85 @@ import { useCoverageCopy } from './coverage-messages';
 
 type Copy = ReturnType<typeof useCoverageCopy>;
 
+function hasReadableName(row: CoverageRow, text: string) {
+  const name = text.trim();
+  const key = foldCode(name);
+  const owner = foldCode(row.owner);
+  if (!name || key === owner) return false;
+
+  // Başlık da paket kodu olabilir. Bağlantı, e-posta ve tireli sözcükleri koru.
+  const codePath = /^[a-z_]\w*(?:\.[a-z_]\w*)*$/.test(key);
+  if (codePath && !key.startsWith('www.') && /[_.]/.test(key)) return false;
+
+  // Menü kimliği grup ve hedefi içerir. Başlık yoksa bu iki ad da ekrana gelebilir.
+  const id = foldCode(row.id);
+  const fromMenu = row.kind === 'menu' && (id.startsWith(`${key}/`) || id.endsWith(`/${key}`));
+  if (id !== key && !fromMenu) return true;
+  if (fromMenu && key.startsWith(`${owner}-`) && /^[\w-]+$/.test(key)) return false;
+
+  // "Notlar" ve "Örnek Çalışma Alanı" gibi okunur adlar kimlikle aynı olabilir.
+  return row.kind !== 'action' && !/^[a-z0-9]\w*$/.test(name);
+}
+
+// İki listede de aynı numaraları göster. Ölçümde kullanılan kimlikleri koru.
+function rowNames(matrix: CoverageMatrix, copy: Copy, formatNumber: (value: number) => string) {
+  const packages = new Map<string, string>();
+  for (const { owner } of matrix.external) {
+    if (!packages.has(owner)) {
+      packages.set(owner, copy.packageName(formatNumber(packages.size + 1)));
+    }
+  }
+  const counts = new Map<CoverageRow['kind'], number>();
+  const unnamed = new Map<CoverageRow, string>();
+  for (const row of [...matrix.core, ...matrix.external]) {
+    if (row.kind === 'module' || hasReadableName(row, row.title)) continue;
+    const next = (counts.get(row.kind) ?? 0) + 1;
+    counts.set(row.kind, next);
+    unnamed.set(row, `${copy.kind[row.kind]} ${formatNumber(next)}`);
+  }
+  return (row: CoverageRow) => {
+    const owner = packages.get(row.owner) ?? copy.core;
+    const kind = copy.kind[row.kind];
+    if (row.kind === 'module') return { title: owner, detail: kind };
+    const fallback = unnamed.get(row);
+    return {
+      title: fallback ?? row.title,
+      detail: fallback ? owner : `${owner} · ${kind}`,
+    };
+  };
+}
+
 interface RowsProps {
   label: string;
   rows: CoverageRow[];
-  /** Rows of the core. They show the word for the core, not the app name the server sends. */
-  core: ReadonlySet<CoverageRow>;
+  names: ReturnType<typeof rowNames>;
   empty: string;
   copy: Copy;
 }
 
-function Rows({ label, rows, core, empty, copy }: RowsProps) {
+function Rows({ label, rows, names, empty, copy }: RowsProps) {
   if (rows.length === 0) return <p>{empty}</p>;
   return (
     <ul className="module-records" aria-label={label}>
-      {rows.map((row, index) => (
-        // A menu may hold the same target twice, so the id alone is not unique.
-        <li
-          key={`${row.owner}:${row.kind}:${row.id}:${index}`}
-          className="module-record coverage-row"
-        >
-          <div>
-            <strong>{row.title}</strong>
+      {rows.map((row, index) => {
+        const { title, detail } = names(row);
+        return (
+          // A menu may hold the same target twice, so the id alone is not unique.
+          <li
+            key={`${row.owner}:${row.kind}:${row.id}:${index}`}
+            className="module-record coverage-row"
+          >
             <div>
-              {core.has(row) ? copy.core : row.owner} · {copy.kind[row.kind]}
-              {row.group && ` · ${row.group}`}
+              <strong>{title}</strong>
+              <div>
+                {detail}
+                {row.group && hasReadableName(row, row.group) && ` · ${row.group}`}
+              </div>
             </div>
-          </div>
-          <div>{copy.status[row.status]}</div>
-        </li>
-      ))}
+            <div>{copy.status[row.status]}</div>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -50,7 +100,7 @@ function Rows({ label, rows, core, empty, copy }: RowsProps) {
 function Matrix({ matrix, copy }: { matrix: CoverageMatrix; copy: Copy }) {
   const format = useFormat();
   const { core, external, menuCut } = matrix;
-  const coreRows = new Set(core);
+  const names = rowNames(matrix, copy, format.number);
   const all = [...core, ...external];
   const untested = all.filter((r) => r.status === 'untested').length;
   // Full coverage is claimed only when every allowed path was tested.
@@ -69,14 +119,14 @@ function Matrix({ matrix, copy }: { matrix: CoverageMatrix; copy: Copy }) {
     <>
       <Section title={copy.gaps}>
         {menuCut && gaps.length > 0 && <p>{summary}</p>}
-        <Rows label={copy.gaps} rows={gaps} core={coreRows} empty={summary} copy={copy} />
+        <Rows label={copy.gaps} rows={gaps} names={names} empty={summary} copy={copy} />
         {untested > 0 && <p>{copy.untested(untested, format.number(untested))}</p>}
       </Section>
       <Section title={copy.core}>
-        <Rows label={copy.core} rows={core} core={coreRows} empty={empty} copy={copy} />
+        <Rows label={copy.core} rows={core} names={names} empty={empty} copy={copy} />
       </Section>
       <Section title={copy.external}>
-        <Rows label={copy.external} rows={external} core={coreRows} empty={empty} copy={copy} />
+        <Rows label={copy.external} rows={external} names={names} empty={empty} copy={copy} />
       </Section>
     </>
   );
