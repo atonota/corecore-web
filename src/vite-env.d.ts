@@ -33,6 +33,8 @@ interface ImportMetaEnv {
   readonly VITE_PLAN_LIVE?: string;
   /** Live operator client (CW-P37): "on" turns it on. Off by default. See src/modules/operator/live-config.ts */
   readonly VITE_OPERATOR_LIVE?: string;
+  /** Support access band (CW-P40): "on" turns it on. Off by default. See src/shell/support-access/config.ts */
+  readonly VITE_SUPPORT_ACCESS?: string;
 }
 
 interface ImportMeta {

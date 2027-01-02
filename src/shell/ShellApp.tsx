@@ -1,3 +1,4 @@
+import { lazy, Suspense, useState } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 
 import { collectionRoutes, lazyRoutes } from './routes';
@@ -10,6 +11,12 @@ import './shell.css';
 let router: ReturnType<typeof createBrowserRouter> | undefined;
 // CW-P41: the support share. `null` while the `VITE_SCREEN_SHARE` setting is off (the default).
 let share: ScreenShareSetup | null | undefined;
+// CW-P40: the support access band. The setting is a build-time constant, so a build with the
+// setting off (the default) has no band chunk and no Press support paths.
+const SupportAccess =
+  import.meta.env.VITE_SUPPORT_ACCESS === 'on'
+    ? lazy(() => import('./support-access/LiveSupportAccess'))
+    : null;
 
 /**
  * The whole shell. `src/app/App.tsx` renders it inside the providers.
@@ -29,11 +36,27 @@ export function ShellApp({ viewData = null }: { viewData?: ShellViewData | null 
     MODE: import.meta.env.MODE,
     VITE_SCREEN_SHARE: import.meta.env.VITE_SCREEN_SHARE,
   });
-  const app = <RouterProvider router={router} />;
+  // True once the support access indicator drives the share. The share's own band then hides.
+  const [supportDrives, setSupportDrives] = useState(false);
+  const app = (
+    <>
+      {SupportAccess && (
+        <Suspense fallback={null}>
+          <SupportAccess session={share?.session} onDrive={() => setSupportDrives(true)} />
+        </Suspense>
+      )}
+      <RouterProvider router={router} />
+    </>
+  );
   return (
     <ViewDataProvider value={viewData}>
       {share ? (
-        <ScreenShareProvider enabled session={share.session} openChannel={share.openChannel}>
+        <ScreenShareProvider
+          enabled
+          session={share.session}
+          openChannel={share.openChannel}
+          showBar={!supportDrives}
+        >
           {app}
         </ScreenShareProvider>
       ) : (

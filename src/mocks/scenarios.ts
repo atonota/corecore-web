@@ -12,6 +12,7 @@ import { PANEL_ROLE_PROFILES, SAMPLE_PRODUCTS } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
 import { pressBillingState } from './press-billing';
+import { openSampleSupportRequest } from './press-support';
 import { SESSION_OPERATOR_ROLE } from './press-ops';
 import { pressPlansState } from './press-plans';
 import { type AssignFault, userAdminState } from './user-admin';
@@ -74,6 +75,10 @@ const SCENARIOS: Record<string, () => void> = {
   'odeme-basarisiz': () => {
     pressPlansState.checkout = 'Failed';
   },
+  /** CW-P40: one pending support access request from a named operator. */
+  'destek-istegi': () => void openSampleSupportRequest(),
+  /** CW-P40: one pending support access request from an operator with no full name. */
+  'destek-istegi-adsiz': () => void openSampleSupportRequest({ operator_name: null }),
   // Four panel roles (AJA-831). The scenario changes the boot data roles and the readable types.
   'rol-tenant-admin': () => setRole('Tenant Admin'),
   'rol-tenant-admin-assistant': () => setRole('Tenant Admin Assistant'),

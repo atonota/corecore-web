@@ -31,6 +31,7 @@ import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import { pressBillingHandlers, resetPressBillingState } from './press-billing';
 import { pressOpsHandlers } from './press-ops';
 import { pressPlansHandlers, resetPressPlansState } from './press-plans';
+import { pressSupportHandlers, resetPressSupportState } from './press-support';
 import { billingDetailsHandlers } from './billing-details';
 import type { components as CollectionComponents } from '@/api/generated/platform_core-collection';
 import type { TranslationReportRequest } from '@/api';
@@ -288,6 +289,7 @@ export function resetMockState(): void {
   mockState.signedIn = true;
   resetPressBillingState();
   resetPressPlansState();
+  resetPressSupportState();
   mockState.gatewayFailure = undefined;
   mockState.logoutOutcome = 'ok';
   mockState.helpFailures = 0;
@@ -845,6 +847,8 @@ export const handlers = [
   ...pressPlansHandlers,
   // CW-P37 Press operator endpoints (`./press-ops.ts`). Only the operator role gets data.
   ...pressOpsHandlers(() => mockState.roles, SAMPLE_CSRF_TOKEN),
+  // CW-P40 Press support access endpoints (`./press-support.ts`). Sample Press origin only.
+  ...pressSupportHandlers,
   // CW-P17 billing details endpoints of the panel backend (`./billing-details.ts`).
   ...billingDetailsHandlers,
   // G-97 part 3 data transfer (`./data-transfer.ts`). Comes before the generic record endpoints.
