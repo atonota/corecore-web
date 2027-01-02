@@ -1,5 +1,5 @@
 /** A language change while the form is open keeps the draft and only changes the words. */
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -385,4 +385,76 @@ describe('another record', () => {
     expect(title).not.toBeInTheDocument();
     expect(await screen.findByRole('textbox', { name: /^Title/ })).not.toHaveValue('Stored!');
   });
+});
+
+describe('tenant layout on schema refresh', () => {
+  function tenantMeta(language: Language, tenant: 'north' | 'south', restricted = false) {
+    const meta = metaIn(language);
+    const updated = language === 'tr';
+    const field = (fieldname: string, label: string, over: Partial<DocField> = {}): DocField => ({
+      fieldname,
+      label,
+      fieldtype: 'Data',
+      component: 'data',
+      sensitivity: 'standard',
+      read_only: false,
+      ...over,
+    });
+    const title = field('title', LABELS[language].title);
+    const code = field('code', 'Code');
+    const ordered = tenant === 'north' ? [code, title] : [title, code];
+    const fields = [
+      field('main', tenant, { fieldtype: 'Section Break' }),
+      ...ordered,
+      ...(updated ? [field('added', 'Added')] : []),
+      field('private', 'Private', { fieldtype: 'Section Break', hidden: restricted }),
+      field('inside', 'Inside'),
+      field('other', 'Other', { fieldtype: 'Section Break' }),
+      field('limited', 'Limited', { hidden: restricted }),
+      ...(restricted ? [] : [field('removed', 'Removed')]),
+    ];
+    return { ...meta, schema: { ...meta.schema, fields } };
+  }
+
+  it.each(['north', 'south'] as const)(
+    'keeps the %s section and field order when a field arrives',
+    async (tenant) => {
+      const { user, change, title } = await open({
+        getDocTypeMeta: async ({ language }) => tenantMeta(language as Language, tenant),
+      });
+      const labels = () =>
+        within(screen.getByRole('region', { name: tenant })).getAllByRole('textbox');
+      const position = tenant === 'north' ? 1 : 0;
+      expect(labels()[position]).toBe(title);
+      await user.type(title, '!');
+      change('tr');
+      const added = await screen.findByRole('textbox', { name: 'Added' });
+      expect(labels()[position]).toHaveValue('Stored!');
+      expect(labels()[1 - position]).toHaveAccessibleName('Code');
+      expect(labels()[2]).toBe(added);
+    },
+  );
+
+  it.each([false, true])(
+    'excludes removed and hidden draft fields on save (create=%s)',
+    async (create) => {
+      const { user, change, title, saveRecord } = await open(
+        {
+          getDocTypeMeta: async ({ language }) =>
+            tenantMeta(language as Language, 'north', language === 'tr'),
+        },
+        create ? { name: undefined, createMode: true } : {},
+      );
+      await user.clear(title);
+      await user.type(title, 'Keep');
+      for (const name of ['Inside', 'Limited', 'Removed']) {
+        await user.type(screen.getByRole('textbox', { name }), 'Old');
+      }
+      change('tr');
+      await turkish();
+      await user.click(save());
+      await waitFor(() => expect(saveRecord).toHaveBeenCalledOnce());
+      expect(vi.mocked(saveRecord).mock.calls[0]?.[0].data).toEqual({ title: 'Keep' });
+    },
+  );
 });

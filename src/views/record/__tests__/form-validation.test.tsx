@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RecordView } from '../RecordView';
 import { LEAVE_META } from '../harness/leaveFixture';
-import { CHECKBOX_META } from '../harness/checkboxFixture';
+import { CHECKBOX_META, orderedCheckboxMeta } from '../harness/checkboxFixture';
 import type { DocTypeMeta, RecordDataAdapter } from '../types';
 
 function renderForm(meta: DocTypeMeta = LEAVE_META) {
@@ -18,6 +18,40 @@ function renderForm(meta: DocTypeMeta = LEAVE_META) {
 }
 
 describe('record sections and field validation', () => {
+  it('keeps the draft across builder tabs at 320 px', async () => {
+    vi.stubGlobal('innerWidth', 320);
+    try {
+      const user = userEvent.setup();
+      const { container } = renderForm(orderedCheckboxMeta());
+      const section = await screen.findByRole('region', { name: 'Ayrıntılar' });
+      expect(container.querySelector('.rv-root')).toHaveAttribute('data-rv-viewport', 'phone');
+      await user.type(within(section).getByRole('textbox', { name: /Başlık/ }), 'Taslak');
+      await user.click(within(section).getByRole('button', { name: /Ayrıntılar/ }));
+      expect(within(section).queryByRole('textbox')).toBeNull();
+      await user.click(screen.getByRole('tab', { name: 'Onay' }));
+      await user.click(await screen.findByRole('checkbox'));
+      await user.click(screen.getByRole('tab', { name: 'Bilgiler' }));
+      const title = await screen.findByRole('textbox', { name: /Başlık/ });
+      expect(title).toHaveValue('Taslak');
+      await user.click(screen.getByRole('button', { name: 'Vazgeç' }));
+      expect(title).toHaveValue('');
+      await user.click(screen.getByRole('tab', { name: 'Onay' }));
+      expect(await screen.findByRole('checkbox')).not.toBeChecked();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('opens the unvisited builder tab and focuses its required field', async () => {
+    const user = userEvent.setup();
+    const { adapter } = renderForm(orderedCheckboxMeta());
+    await user.type(await screen.findByRole('textbox', { name: /Başlık/ }), 'Taslak');
+    await user.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(screen.getByRole('checkbox')).toHaveFocus());
+    expect(screen.getByRole('tab', { name: 'Onay' })).toHaveAttribute('aria-selected', 'true');
+    expect(adapter.saveRecord).not.toHaveBeenCalled();
+  });
+
   it('marks an unchecked required checkbox invalid and clears only its error when checked', async () => {
     const user = userEvent.setup();
     const { adapter } = renderForm(CHECKBOX_META);
