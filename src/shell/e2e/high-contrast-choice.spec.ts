@@ -485,7 +485,8 @@ const places: {
   },
   {
     name: 'yan panelin kipi',
-    path: '/_demo/shell',
+    // The product shell shows the conductor chat (CW-P53). The harness page keeps the sample flow.
+    path: '/src/shell/harness/?yol=/',
     chosen: '.shell-assist-mode:has(:checked)',
     other: '.shell-assist-mode:not(:has(:checked))',
     state: 'checked',

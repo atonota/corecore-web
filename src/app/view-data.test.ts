@@ -168,6 +168,29 @@ describe('kayıtlı görünüm (G-70)', () => {
   });
 });
 
+describe('görünüm kaydetme (CW-P168)', () => {
+  it('görünümü tek yazımla adlandırır ve yanıtı ortak okuyucuyla okur', async () => {
+    const stored = { id: 'v1', label: 'Açıklar', query: { filter: 'status', value: 'Open' } };
+    // `group` is not a part of the contract. The shared reader drops it.
+    const sent = { ...stored, query: { ...stored.query, group: 'x' } };
+    const requestDocument = vi
+      .fn()
+      .mockResolvedValue({ ok: true, status: 200, body: { message: { views: [sent] } } });
+    const data = createShellViewData({ requestDocument } as never);
+    const signal = new AbortController().signal;
+    const view = { label: '  Açıklar ', query: { filter: 'status', value: 'Open' } };
+    const views = await data.collection?.saveSavedView?.('ToDo', view, signal);
+    expect(requestDocument).toHaveBeenCalledTimes(1);
+    expect(requestDocument).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/api/method/platform_core.api.list_view.save_saved_view',
+      body: { doctype: 'ToDo', view: { label: 'Açıklar', query: view.query } },
+      signal,
+    });
+    expect(views).toEqual([stored]);
+  });
+});
+
 describe('menü verisi (navigation)', () => {
   const sidebar = (name: string, data: Record<string, unknown>) => ({ name, data });
 
