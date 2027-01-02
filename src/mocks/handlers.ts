@@ -13,6 +13,7 @@ import { isEmailShape, resetUserAdminState, userAdminHandlers } from './user-adm
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
 import { approvalsHandlers, resetApprovalsState } from './approvals';
+import { insightsHandlers } from './insights';
 import {
   customizationHandlers,
   customizationScenarioHandlers,
@@ -890,6 +891,8 @@ export const handlers = [
   ...appModulesHandlers({ guard, message, apiError, roles: () => mockState.roles }),
   // CW-P83 pending approvals, apply_workflow and add_comment (`./approvals.ts`).
   ...approvalsHandlers({ guard, message, apiError }),
+  // CW-P92 Insights dashboard read endpoints (`./insights.ts`).
+  ...insightsHandlers(guard, message),
   // CW-P41 sample account type with hidden fields. Comes before the generic schema endpoint.
   ...supportShareHandlers({ guard, message }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>
