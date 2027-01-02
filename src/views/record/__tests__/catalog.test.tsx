@@ -345,7 +345,7 @@ describe('versioned field catalog (RE-11, AX-4, Goal 1)', () => {
       expect(onFieldAction).toHaveBeenCalledWith(buttonField);
 
       // Review 2 Finding 6: empty Color field must stay empty (not display #00aacc as value)
-      const colorInput = screen.getByLabelText('Marka Rengi');
+      const colorInput = screen.getByRole('textbox', { name: 'Marka Rengi' });
       expect(colorInput).toHaveValue('');
 
       // Review 2 Minor 3: Rating label is bound directly to the Rate list control (not a wrapper div)

@@ -61,6 +61,7 @@ export default function DialogDemoPage() {
       <input
         ref={note}
         data-testid="note"
+        style={{ boxSizing: 'border-box', maxInlineSize: '100%' }}
         // ui-text-gate: allow sahip=AJA-1745 neden=Demo page opened only in the e2e build, sample text is not translated
         aria-label="Not"
       />

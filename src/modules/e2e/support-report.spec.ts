@@ -197,13 +197,11 @@ test('every control is at least the touch target', async ({ page }) => {
   await check(dialog.locator('form').getByRole('button'), 2);
   await check(dialog.locator('textarea:not([aria-hidden])'), 1);
   await check(dialog.locator('.ant-select'), 1);
-  // The close button belongs to the shared dialog. This test records its size.
-  const close = await dialog.locator('.ant-modal-close').boundingBox();
-  test.info().annotations.push({
-    type: 'close-button',
-    description: `${String(close?.width)} x ${String(close?.height)}`,
-  });
-  expect(close).not.toBeNull();
+  const close = dialog.locator('.ant-modal-close');
+  await check(close, 1);
+  await page.screenshot({ path: test.info().outputPath('support-dialog.png') });
+  await close.tap();
+  await expect(dialog).toBeHidden();
 });
 
 test('says that it waits and opens the buttons when no answer comes', async ({ page }) => {

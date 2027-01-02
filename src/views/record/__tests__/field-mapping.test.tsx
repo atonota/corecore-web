@@ -43,7 +43,7 @@ const FIELD_MAPPING: readonly {
   { fieldtype: 'Attach', component: 'attach', selector: '.ant-upload' },
   { fieldtype: 'Attach Image', component: 'attach-image', selector: '.ant-upload' },
   { fieldtype: 'Text Editor', component: 'text-editor', selector: '[contenteditable], textarea' },
-  { fieldtype: 'Color', component: 'color', selector: '.ant-color-picker-trigger' },
+  { fieldtype: 'Color', component: 'color', selector: 'button.rv-color-trigger' },
   { fieldtype: 'Rating', component: 'rating', selector: '.ant-rate' },
   { fieldtype: 'Geolocation', component: 'geolocation', selector: '.ant-input-number' },
   { fieldtype: 'Signature', component: 'signature', selector: 'canvas' },

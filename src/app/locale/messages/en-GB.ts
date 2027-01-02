@@ -447,6 +447,15 @@ export const enGB = {
   'record.breadcrumbLabel': 'Breadcrumb',
   'record.catalogVersionWarning':
     'This definition uses catalog v{serverVersion} (installed v{clientVersion}). Unknown fields are shown safely as read-only.',
+  'record.colorBlue': 'Blue',
+  'record.colorBrightness': 'Brightness',
+  'record.colorClear': 'Clear colour',
+  'record.colorCode': 'Colour code',
+  'record.colorFormat': 'Colour format',
+  'record.colorGreen': 'Green',
+  'record.colorHue': 'Hue',
+  'record.colorRed': 'Red',
+  'record.colorSaturation': 'Saturation',
   'record.colorPlaceholder': '#00aacc',
   'record.conflictDescription':
     'Another change was saved on the server. Your draft is preserved in the form.',
@@ -584,6 +593,7 @@ export const enGB = {
   'record.validationSelectOption': '{label} must be one of the listed options.',
   'record.validationServerError': 'The server rejected the submitted values.',
   'record.validationTooLong': '{label} has too many digits. Write a shorter number.',
+  'record.validationColor': 'Enter a colour code such as #00aacc in {label}.',
   'record.validationUrl': '{label} must be a valid URL.',
   'collection.column.record': 'Record',
   'shell.agent.error': 'Failed',

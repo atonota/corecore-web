@@ -498,7 +498,6 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const [conflict, setConflict] = useState<RecordConflictInfo | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  useHeaderHeight(headerRef, screenState.status);
   const errorBannerRef = useRef<HTMLDivElement>(null);
   const conflictBannerRef = useRef<HTMLDivElement>(null);
   // The user may be far down the form. The scroll padding keeps the banner below the sticky header
@@ -546,6 +545,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
   }, [validationAttempt]);
   // Set by a save that unclear text in a hidden or locked field stopped. Only then its message shows.
   const [lostTextStop, setLostTextStop] = useState<{ focus: boolean } | null>(null);
+  useHeaderHeight(headerRef, screenState.status, Boolean(lostTextStop));
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [activeTabKey, setActiveTabKey] = useState<string | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
@@ -584,9 +584,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
       const title = titleRef.current;
       // The form stays where the user left it while the sticky title is in view.
       title?.focus({ preventScroll: true });
-      // On a low phone screen the identity strip covers the sticky title. Then the form starts below the strip.
+      // A long title can also scroll inside the header on a short phone.
       if (title && !isInView(title))
-        title.closest('.rv-root')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        title.scrollIntoView?.({ block: 'start', behavior: 'instant' });
     }
   }, [titleFocusRequest]);
   useEffect(() => {
@@ -1065,7 +1065,10 @@ function RecordViewBody(props: RecordViewBodyProps) {
   const lostTextRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Without another wrong field there is no field to focus, so the message gets the focus.
-    if (lostTextStop?.focus) lostTextRef.current?.focus();
+    if (!lostTextStop?.focus) return;
+    const banner = lostTextRef.current;
+    banner?.focus({ preventScroll: true });
+    showBanner(banner);
   }, [lostTextStop]);
 
   // Shows the errors. The result says whether one of the fields on the form has an error.
@@ -1529,6 +1532,22 @@ function RecordViewBody(props: RecordViewBodyProps) {
     setTitleFocusRequest((n) => n + 1);
   };
 
+  // On a phone the path scrolls away, leaving the record name and actions in view.
+  const trail =
+    crumbItems.length > 0 ? (
+      <nav
+        className="rv-header-breadcrumbs"
+        aria-label={formatRecordMessage(locale, 'breadcrumbLabel')}
+      >
+        {crumbItems.map((crumb, idx) => (
+          <span key={`${crumb}-${idx}`}>
+            {idx > 0 ? ' / ' : ''}
+            {crumb}
+          </span>
+        ))}
+      </nav>
+    ) : null;
+
   const renderSections = (sections: readonly LayoutSection[]) =>
     sections.map((sec) => (
       <RecordSectionCard
@@ -1598,20 +1617,9 @@ function RecordViewBody(props: RecordViewBodyProps) {
           lifecycleAsk === 'submit' ? 'submitConfirmBody' : 'cancelConfirmBody',
         )}
       </ActionDialog>
-      <header ref={headerRef} className="rv-header">
-        {crumbItems.length > 0 ? (
-          <nav
-            className="rv-header-breadcrumbs"
-            aria-label={formatRecordMessage(locale, 'breadcrumbLabel')}
-          >
-            {crumbItems.map((crumb, idx) => (
-              <span key={`${crumb}-${idx}`}>
-                {idx > 0 ? ' / ' : ''}
-                {crumb}
-              </span>
-            ))}
-          </nav>
-        ) : null}
+      {isPhoneViewport ? trail : null}
+      <header ref={headerRef} className="rv-header" data-text-alert={Boolean(lostTextStop)}>
+        {isPhoneViewport ? null : trail}
 
         <div className="rv-header-top">
           <div className="rv-header-title-group">

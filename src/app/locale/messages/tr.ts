@@ -436,6 +436,15 @@ export const tr: Catalog<MessageKey> = {
   'record.breadcrumbLabel': 'Sayfa yolu',
   'record.catalogVersionWarning':
     'Bu tanım katalog s{serverVersion} istiyor (kurulu s{clientVersion}). Tanınmayan alanlar salt okunur korunur.',
+  'record.colorBlue': 'Mavi',
+  'record.colorBrightness': 'Parlaklık',
+  'record.colorClear': 'Rengi temizle',
+  'record.colorCode': 'Renk kodu',
+  'record.colorFormat': 'Renk biçimi',
+  'record.colorGreen': 'Yeşil',
+  'record.colorHue': 'Renk tonu',
+  'record.colorRed': 'Kırmızı',
+  'record.colorSaturation': 'Doygunluk',
   'record.colorPlaceholder': '#00aacc',
   'record.conflictDescription':
     'Bu kayıt başka bir işlemle güncellendi. Taslağınız form içinde korundu.',
@@ -569,6 +578,7 @@ export const tr: Catalog<MessageKey> = {
   'record.validationSelectOption': '{label} alanında listedeki seçeneklerden birini seçin.',
   'record.validationServerError': 'Sunucu gönderilen değerleri doğrulamadı.',
   'record.validationTooLong': '{label} alanındaki sayı çok uzun. Daha kısa bir sayı yazın.',
+  'record.validationColor': '{label} alanına #00aacc gibi bir renk kodu yazın.',
   'record.validationUrl': '{label} alanı geçerli bir bağlantı adresi olmalıdır.',
   'collection.column.record': 'Kayıt',
   'shell.agent.error': 'Hata verdi',

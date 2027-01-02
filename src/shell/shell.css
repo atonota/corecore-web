@@ -699,19 +699,20 @@ html[data-focus-mode='keyboard'] .shell-assist-mode:has(input:focus-visible) {
 
 /*
  * The observed strip height includes wrapping and enlarged text.
- * The header of an open record sticks to the same edge. The taller of the two sets the room.
+ * An open record sticks below the identity strip and the optional sharing bar.
  */
 html:has(.shell[data-layout='compact']) {
-  scroll-padding-top: max(
-    var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh),
-    var(--record-header-block, 0dvh)
+  --shell-compact-top: calc(
+    var(--shell-identity-height, var(--topbar-height)) + var(--share-bar-h, 0dvh)
   );
+  scroll-padding-top: calc(var(--shell-compact-top) + var(--record-header-block, 0dvh));
 }
 
 /* On a portrait phone the bar covers the bottom edge. Focused content stops above it. */
 @media not ((orientation: landscape) and (max-height: 499px)) {
   html:has(.shell[data-layout='compact']) {
-    scroll-padding-bottom: var(--shell-bar-block, 0);
+    --shell-compact-bottom: var(--shell-bar-block, 0dvh);
+    scroll-padding-bottom: var(--shell-compact-bottom);
   }
 }
 

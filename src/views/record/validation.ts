@@ -279,6 +279,11 @@ export interface ValidateDraftOptions {
   formatting?: SiteFormatting | undefined;
 }
 
+/** Frappe stores exactly six hexadecimal digits after the hash. */
+export function isColorCode(value: unknown): value is string {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+}
+
 export function validateRecordDraft(
   meta: DocTypeMeta,
   draftValues: Readonly<Record<string, unknown>>,
@@ -317,6 +322,15 @@ export function validateRecordDraft(
 
     if (rawValue instanceof UnreadNumber) {
       errors[field.fieldname] = rawValue.message(locale, label);
+      continue;
+    }
+
+    if (
+      field.fieldtype === 'Color' &&
+      !isColorCode(rawValue) &&
+      !(options?.isExistingRecord && options.baseRecord?.[field.fieldname] === rawValue)
+    ) {
+      errors[field.fieldname] = formatRecordMessage(locale, 'validationColor', { label });
       continue;
     }
 
@@ -425,6 +439,24 @@ export function validateRecordDraft(
               errors[field.fieldname] = formatRecordMessage(locale, 'validationChildRow', {
                 row: rowIndex + 1,
                 message: cell.message(locale, childField.label ?? childField.fieldname),
+              });
+              break;
+            }
+            if (
+              childField.fieldtype === 'Color' &&
+              childState.visible &&
+              !childState.readOnly &&
+              !untouchedTable &&
+              cell != null &&
+              cell !== '' &&
+              cell !== baseRow?.[childField.fieldname] &&
+              !isColorCode(cell)
+            ) {
+              errors[field.fieldname] = formatRecordMessage(locale, 'validationChildRow', {
+                row: rowIndex + 1,
+                message: formatRecordMessage(locale, 'validationColor', {
+                  label: childField.label ?? childField.fieldname,
+                }),
               });
               break;
             }
