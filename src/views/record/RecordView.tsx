@@ -1519,7 +1519,7 @@ function RecordViewBody(props: RecordViewBodyProps) {
       <RecordSectionCard
         key={sec.key}
         section={sec}
-        collapsed={collapsedSections[sec.key] === true}
+        collapsed={sec.collapsible && collapsedSections[sec.key] === true}
         onToggleCollapse={() =>
           setCollapsedSections((prev) => ({
             ...prev,
