@@ -3,8 +3,12 @@ import type { ModuleEnvironment } from '@/modules';
 // The client is imported directly from its file. The `@/modules` entry also carries the registry list.
 // The login screen does not download the registry list (initial load budget). Test: `src/modules/e2e/ilk-yuk.spec.ts`.
 import { createModuleClient } from '@/modules/client';
+import { moduleSdkFor } from '@/api/module-sdk';
 
-export interface ShellModuleEnvironmentInput extends Omit<ModuleEnvironment, 'client' | 'mode'> {
+export interface ShellModuleEnvironmentInput extends Omit<
+  ModuleEnvironment,
+  'client' | 'mode' | 'sdk'
+> {
   /** The session's shared API client (`createPlatformSession().api`). */
   api: ApiClient;
   /** Defaults to `live`. Pass `example` for sample data. */
@@ -20,7 +24,9 @@ export function createShellModuleEnvironment({
   mode = 'live',
   ...rest
 }: ShellModuleEnvironmentInput): ModuleEnvironment {
-  const env: ModuleEnvironment = { ...rest, mode, client: createModuleClient(api) };
+  // A new environment cancels the previous account's pending module requests (CW-P82).
+  const sdk = moduleSdkFor(api, { tenant: rest.tenant, user: rest.user });
+  const env: ModuleEnvironment = { ...rest, mode, client: createModuleClient(api), sdk };
   return env;
 }
 

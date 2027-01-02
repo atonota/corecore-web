@@ -242,6 +242,11 @@ export interface DocumentRequest {
   signal?: AbortSignal | undefined;
   /** If `model` is chosen, the model gateway's longer timeout is used. */
   timeout?: 'model' | undefined;
+  /**
+   * Sent as the `Idempotency-Key` header (`IDEMPOTENCY_HEADER`), so a retry of the same intent runs
+   * once (CW-P82). The name is literal: `idempotency.ts` stays out of the initial load.
+   */
+  idempotencyKey?: string | undefined;
 }
 
 /**
@@ -968,6 +973,7 @@ export function createApiClient({ config, csrf, onSessionExpired }: ApiClientDep
       const headers = new Headers();
       if (request.body !== undefined) headers.set('Content-Type', 'application/json');
       if (request.etag) headers.set('If-None-Match', request.etag);
+      if (request.idempotencyKey) headers.set('Idempotency-Key', request.idempotencyKey);
       const response = await sendWithCsrfRetry(
         () =>
           new Request(url, {

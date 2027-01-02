@@ -159,7 +159,7 @@ export default defineConfig(({ mode }) => {
                     // already load this file.
                     {
                       name: 'module-shared',
-                      test: /src\/(?:api\/(?:provider|reseller|tour|request-order)|modules\/(?:shared|data|context|contracts|access)|app\/locale\/email)/,
+                      test: /src\/(?:api\/(?:provider|reseller|tour|request-order|idempotency|module-sdk)|modules\/(?:shared|data|context|contracts|access)|app\/locale\/email)/,
                       includeDependenciesRecursively: false,
                     },
                     // List and record screens open one after another, so they share one file.
@@ -176,7 +176,7 @@ export default defineConfig(({ mode }) => {
                     // entry chunk and the two chunks would import each other.
                     {
                       name: 'account-pages',
-                      test: /src\/(?:modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)|modules\/idempotent-action|api\/idempotency)/,
+                      test: /src\/(?:modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)|modules\/idempotent-action)/,
                       includeDependenciesRecursively: false,
                     },
                     // The two AI module pages share their model code.

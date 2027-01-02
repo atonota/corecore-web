@@ -21,6 +21,7 @@ import type { OperatorClient } from './operator/model';
 import type { IdentityClient } from './identity/model';
 import type { PlanMarketClient } from './site-plan/plan-market';
 import type { SubscriptionClient } from './site-plan/subscription';
+import type { ModuleSdk } from '../api/module-sdk';
 import { ModuleContext } from './context';
 import type { ImportFailure, ImportPreview, ImportStatus } from './data-transfer/model';
 
@@ -286,6 +287,8 @@ export interface ModuleEnvironment {
    */
   languageTag?: string;
   client?: ModuleClient;
+  /** Account-scoped shared client of the public entry `atonota-web/client` (CW-P82). */
+  sdk?: ModuleSdk;
   profile?: { fullName: string; roles: readonly string[]; truncated?: boolean };
   /** Realm URL comes from validated auth configuration, never from an arbitrary query string. */
   identityRealmUrl?: string;
