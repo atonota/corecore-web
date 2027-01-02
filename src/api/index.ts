@@ -102,5 +102,15 @@ export type {
 } from './realtime';
 export { frappeKeys, keysToInvalidate } from './query-keys';
 export type { InvalidationEvent, QueryScope } from './query-keys';
-export { READY_BLOCK_SOURCES, createWorkspaceBlockClient } from './workspace-blocks';
-export type { ReadyBlock, ReadyBlockKind, WorkspaceBlockClient } from './workspace-blocks';
+export {
+  READY_BLOCK_SOURCES,
+  createWorkspaceBlockClient,
+  newLayoutBlock,
+} from './workspace-blocks';
+export type {
+  LayoutBlock,
+  ReadyBlock,
+  ReadyBlockKind,
+  WorkspaceBlockClient,
+  WorkspaceLayout,
+} from './workspace-blocks';

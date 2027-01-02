@@ -48,5 +48,10 @@
     "digest": "bdced6af18d072b9a4d2280ee7883497a568f5a0a9db6633430c6e32010e614f",
     "issue": "CW-P34",
     "purpose": "billing permission path"
+  },
+  {
+    "digest": "a907f1f9ed8f1e223cea9b35dc12f5dd18f1acbdcddde06a6de17a157c4a270c",
+    "issue": "CW-P185",
+    "purpose": "workspace layout save path"
   }
 ]

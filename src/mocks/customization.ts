@@ -124,7 +124,20 @@ const APPLICATION_WORKSPACES: readonly WorkspaceRow[] = [
 const initialWorkspaces = () =>
   new Map(APPLICATION_WORKSPACES.map((row) => [row.name, { ...row }]));
 
+/** CW-P185: editor.js content of each Workspace; `save_page` replaces it. */
+const initialBlocks = () =>
+  JSON.stringify([
+    { id: 'b1', type: 'header', data: { text: 'Özet' } },
+    { id: 'b2', type: 'chart', data: { chart_name: 'satis-egilimi', col: 12 } },
+  ]);
+/** Ready blocks readable in mock mode. `Custom HTML Block` is forbidden, so none of them is offered. */
+const READY_ROWS: Record<string, Row[]> = {
+  'Dashboard Chart': [{ name: 'satis-egilimi', chart_name: 'Satış eğilimi', modified: '' }],
+  'Number Card': [{ name: 'acik-siparisler', label: 'Açık siparişler', modified: '' }],
+};
+
 const state = {
+  blocks: new Map<string, string>(),
   customFields: new Map<string, Row>(),
   /** Field property overrides keyed by `<fieldname>-<property>`. */
   properties: new Map<string, string>(),
@@ -165,6 +178,7 @@ export const customizationMockState = {
 };
 
 export function resetCustomizationState() {
+  state.blocks.clear();
   state.customFields.clear();
   state.properties.clear();
   state.workspaces = initialWorkspaces();
@@ -365,6 +379,41 @@ export function customizationHandlers({ guard, message, apiError, listRows, read
         property: values['property'] as string,
       });
     }),
+    http.get('*/api/v2/document/Workspace/:name', ({ request, params }) => {
+      const name = String(params.name);
+      const denied = manager(request, false);
+      if (denied) return denied;
+      if (!state.workspaces.has(name)) return apiError(404, 'DoesNotExistError');
+      return data({
+        name,
+        modified: '',
+        public: 1,
+        content: state.blocks.get(name) ?? initialBlocks(),
+      });
+    }),
+    http.get('*/api/v2/document/Custom%20Workspace/:name', () =>
+      apiError(404, 'DoesNotExistError'),
+    ),
+    http.get('*/api/v2/document/Custom%20HTML%20Block', () => apiError(403, 'PermissionError')),
+    ...Object.entries(READY_ROWS).map(([doctype, rows]) =>
+      http.get(`*/api/v2/document/${encodeURIComponent(doctype)}`, ({ request }) => {
+        const denied = manager(request, false);
+        return denied ?? listRows(rows, new URL(request.url)) ?? apiError(417, 'ValidationError');
+      }),
+    ),
+    http.post(
+      '*/api/method/frappe.desk.doctype.workspace.workspace.save_page',
+      async ({ request }) => {
+        const denied = manager(request, true);
+        if (denied) return denied;
+        const values = await body(request);
+        const name = String(values?.['name'] ?? '');
+        if (!state.workspaces.has(name) || typeof values?.['blocks'] !== 'string')
+          return apiError(417, 'ValidationError');
+        state.blocks.set(name, values['blocks']);
+        return message({ name, public: values['public'], label: name });
+      },
+    ),
     http.get(`${METHOD}list_workspaces`, ({ request }) => {
       const denied = manager(request, false);
       if (denied) return denied;

@@ -42,6 +42,17 @@ const en = {
   resetMenu: 'Use the application setting',
   menuReset: 'The application setting is back.',
   operatorOnly: 'Only the operator changes this page.',
+  blocks: 'Page blocks',
+  noBlocks: 'This page has no block yet.',
+  moveUp: 'Move up',
+  moveDown: 'Move down',
+  readyBlock: 'Ready block',
+  pickBlock: 'Choose a block',
+  noReadyBlocks: 'There is no other block you may add.',
+  addBlock: 'Add the block',
+  undo: 'Undo',
+  saveBlocks: 'Save the blocks',
+  blocksSaved: 'Blocks saved.',
 };
 
 const tr: typeof en = {
@@ -85,6 +96,17 @@ const tr: typeof en = {
   resetMenu: 'Uygulamanın ayarına dön',
   menuReset: 'Uygulamanın ayarı geri geldi.',
   operatorOnly: 'Bu sayfayı yalnız operatör değiştirir.',
+  blocks: 'Sayfa blokları',
+  noBlocks: 'Bu sayfada henüz blok yok.',
+  moveUp: 'Yukarı taşı',
+  moveDown: 'Aşağı taşı',
+  readyBlock: 'Hazır blok',
+  pickBlock: 'Bir blok seçin',
+  noReadyBlocks: 'Ekleyebileceğiniz başka blok yok.',
+  addBlock: 'Bloğu ekle',
+  undo: 'Geri al',
+  saveBlocks: 'Blokları kaydet',
+  blocksSaved: 'Bloklar kaydedildi.',
 };
 
 export const customizationMessages = { en, tr };

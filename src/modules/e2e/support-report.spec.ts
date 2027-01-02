@@ -43,17 +43,18 @@ async function openForm(page: Page) {
 /** No sideways overflow, no text below 14 px and no axe finding in the given area. */
 async function expectReadable(page: Page, selector: string) {
   // Axe reads wrong colours while something still fades in. Endless motion (a spinner) is left out.
+  // WebKit may start a colour transition one frame after the change, so two frames pass first.
   await expect
     .poll(() =>
-      page.evaluate(
-        () =>
-          document
-            .getAnimations()
-            .filter(
-              (item) =>
-                item.playState === 'running' && item.effect?.getTiming().iterations !== Infinity,
-            ).length,
-      ),
+      page.evaluate(async () => {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        return document
+          .getAnimations()
+          .filter(
+            (item) =>
+              item.playState === 'running' && item.effect?.getTiming().iterations !== Infinity,
+          ).length;
+      }),
     )
     .toBe(0);
   const layout = await page.evaluate(
