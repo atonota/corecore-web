@@ -48,5 +48,15 @@
     "digest": "bdced6af18d072b9a4d2280ee7883497a568f5a0a9db6633430c6e32010e614f",
     "issue": "CW-P34",
     "purpose": "billing permission path"
+  },
+  {
+    "digest": "6a76ee456cf3ac4b108408f919446e206b24995441cda10f2feb1e99a9ef99e5",
+    "issue": "CW-P211",
+    "purpose": "approval workflow action path"
+  },
+  {
+    "digest": "905b93905366c3b3d531006e7c999fb9f02d25a97578b64b10c2133f4f92d86d",
+    "issue": "CW-P211",
+    "purpose": "send back reason comment path"
   }
 ]
