@@ -47,6 +47,8 @@ export interface NavGroup {
   kind: 'group';
   id: string;
   label: string;
+  /** Catalogue key of the label. The menu shows it in the user's language. */
+  labelKey?: MessageKey;
   /** First URL segment of the group's lists. Sample groups have none. */
   module?: string;
   icon: Icon;
