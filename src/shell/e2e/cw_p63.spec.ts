@@ -70,7 +70,10 @@ test('CW-P63-B erişim denetimi beklerken sıfır iş iddiası yok', async ({ pa
   await expect(main.getByRole('list', { name: HEADING })).toHaveCount(0);
 });
 
-test('CW-P63-B erişim hatasında yeniden deneme klavyeyle çalışır', async ({ page }) => {
+test('CW-P63-B erişim hatasında yeniden deneme klavyeyle çalışır', async ({
+  page,
+  browserName,
+}) => {
   await useScenario(page, 'erisim-hatasi');
   await page.goto('/');
   const main = page.getByRole('main');
@@ -84,8 +87,8 @@ test('CW-P63-B erişim hatasında yeniden deneme klavyeyle çalışır', async (
   await page.keyboard.press('Tab');
   await expect(page.locator('html')).toHaveAttribute('data-focus-mode', 'keyboard');
   await retry.focus();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(retry).toBeFocused();
   const focus = await retry.evaluate((el) => {
     const style = getComputedStyle(el);
