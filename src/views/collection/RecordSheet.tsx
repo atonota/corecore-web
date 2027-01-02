@@ -1,5 +1,5 @@
 import { X } from '@phosphor-icons/react';
-import { useEffect, useId, useRef } from 'react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useFormat } from '@/app/locale';
@@ -7,6 +7,7 @@ import { useDisplayNames } from '@/shell/display-names';
 
 import { useCollectionText } from './messages';
 import { displayCell } from './presentation';
+import { SheetCloseProvider } from './sheet-close';
 import type { CollectionDefinition, CollectionRow } from './types';
 
 /**
@@ -18,11 +19,14 @@ export function RecordSheet({
   definition,
   row,
   recordHref,
+  actions,
   onClose,
 }: {
   definition: CollectionDefinition;
   row: CollectionRow;
   recordHref?: ((name: string) => string) | undefined;
+  /** Actions at the end of the sheet. They close it with `useSheetClose()`. */
+  actions?: ReactNode;
   /** `opened`: the sheet closes because the user opened the record. */
   onClose: (opened?: boolean) => void;
 }) {
@@ -46,7 +50,7 @@ export function RecordSheet({
   }, []);
 
   /** The closing slide runs first. With reduced motion there is no animation, so it closes at once. */
-  function close() {
+  function close(after?: () => void) {
     const dialog = ref.current;
     if (!dialog || closing.current) return;
     closing.current = true;
@@ -57,6 +61,7 @@ export function RecordSheet({
         // The modal sheet closes first. Only then can focus move back to the page.
         if (dialog.open && typeof dialog.close === 'function') dialog.close();
         onClose();
+        after?.();
       },
     );
   }
@@ -96,7 +101,7 @@ export function RecordSheet({
           aria-label={text('collection.sheet.close')}
           // The close button takes focus first when the sheet opens.
           autoFocus
-          onClick={close}
+          onClick={() => close()}
         >
           <X aria-hidden />
         </button>
@@ -133,6 +138,7 @@ export function RecordSheet({
             </Link>
           </p>
         )}
+        <SheetCloseProvider value={close}>{actions}</SheetCloseProvider>
       </div>
     </dialog>
   );
