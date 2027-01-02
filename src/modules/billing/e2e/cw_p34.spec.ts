@@ -56,7 +56,9 @@ test('CW-P34-A: fatura yetkisi olmayan kişi menüde fatura bağlantısını gö
   await useScenario(page, 'fatura-yetkisi-yok');
   await openMenu(page);
   // The menu is ready once a permission-free link is drawn.
-  await expect(page.locator('.shell-sb').getByRole('link', { name: 'Hesap' })).toBeVisible();
+  await expect(
+    page.locator('.shell-sb').getByRole('link', { name: 'Hesap', exact: true }),
+  ).toBeVisible();
   await expect(page.locator('.shell-sb').getByRole('link', { name: 'Faturalar' })).toHaveCount(0);
 });
 

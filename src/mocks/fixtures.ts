@@ -318,6 +318,8 @@ export const MENU_READABLE_DOCTYPES: readonly string[] = [
   // Settings pages (G-97). Only the tenant administrator can read them.
   'PLT Tenant Settings',
   'PLT Tenant Branding',
+  // Party account (CW-P59): the menu shows the page to a reader of payments.
+  'Payment Entry',
 ];
 
 /**

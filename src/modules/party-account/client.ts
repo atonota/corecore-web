@@ -21,75 +21,84 @@ function isAmount(value: unknown): value is Amount {
   return typeof value === 'number' || (typeof value === 'string' && value.trim() !== '');
 }
 
-/** AI contract: read all authorized pages. Never turn denied or malformed data into an empty list. */
-async function listRecords<T>(
-  api: ApiClient,
+/**
+ * AI contract: read all authorized pages and keep only the asked fields. Texts are strings and
+ * amounts keep their wire precision. Never turn denied or malformed data into an empty list.
+ */
+async function listRecords<T extends string, A extends string>(
+  api: Pick<ApiClient, 'requestDocument'>,
   doctype: string,
   filters: Record<string, string>,
-  fields: string[],
-  parse: (row: Row & Movement) => T,
+  texts: T[],
+  amounts: A[],
   signal?: AbortSignal,
 ) {
-  const rows: T[] = [];
+  const rows: (Movement & Record<T, string> & Record<A, Amount>)[] = [];
+  const fields = [...baseFields, ...texts, ...amounts];
   for (;;) {
-    const response = await api.requestDocument({
-      method: 'GET',
-      path: '/api/method' + method,
-      query: {
+    const page = await readPage(
+      api,
+      {
         doctype,
         filters: JSON.stringify(filters),
-        fields: JSON.stringify([...baseFields, ...fields]),
+        fields: JSON.stringify(fields),
         order_by: 'posting_date desc, name asc',
         limit_start: String(rows.length),
-        limit_page_length: String(pageSize),
       },
-      ...(signal ? { signal } : {}),
-    });
-    if (!response.ok) throw response.error;
-    const page = isRow(response.body) && response.body['message'];
-    if (!Array.isArray(page) || page.length > pageSize) throw invalidResponse();
-    for (const row of page as unknown[]) {
-      if (
-        !isRow(row) ||
-        typeof row['name'] !== 'string' ||
-        typeof row['posting_date'] !== 'string'
-      ) {
-        throw invalidResponse();
+      signal,
+    );
+    for (const row of page) {
+      const picked: Row = {};
+      for (const field of fields) {
+        const value = row[field];
+        const amount = (amounts as string[]).includes(field);
+        if (amount ? !isAmount(value) : typeof value !== 'string') throw invalidResponse();
+        picked[field] = value;
       }
-      rows.push(parse({ ...row, name: row['name'], posting_date: row['posting_date'] }));
+      rows.push(picked as (typeof rows)[number]);
     }
     if (page.length < pageSize) return rows;
   }
+}
+
+/** AI contract: one page of rows; each row is an object with a string name, else invalid. */
+async function readPage(
+  api: Pick<ApiClient, 'requestDocument'>,
+  query: Record<string, string>,
+  signal?: AbortSignal,
+) {
+  const response = await api.requestDocument({
+    method: 'GET',
+    path: '/api/method' + method,
+    query: { ...query, limit_page_length: String(pageSize) },
+    ...(signal ? { signal } : {}),
+  });
+  if (!response.ok) throw response.error;
+  const page: unknown = isRow(response.body) && response.body['message'];
+  if (!Array.isArray(page) || page.length > pageSize) throw invalidResponse();
+  return page.map((row: unknown) => {
+    if (!isRow(row) || typeof row['name'] !== 'string') throw invalidResponse();
+    return row as Row & { name: string };
+  });
 }
 
 function invalidResponse() {
   return new ApiError({ kind: 'invalid_response', status: 200 });
 }
 
-/** AI contract: outstanding_amount is authoritative, independent of the payment list. */
-function invoice({
-  name,
-  posting_date,
-  currency,
-  grand_total,
-  outstanding_amount,
-}: Row & Movement) {
-  if (typeof currency !== 'string' || !isAmount(grand_total) || !isAmount(outstanding_amount)) {
-    throw invalidResponse();
-  }
-  return { name, posting_date, currency, grand_total, outstanding_amount };
-}
-
-/** AI contract: paid_amount uses the source account currency. */
-function payment({ name, posting_date, paid_amount, paid_from_account_currency }: Row & Movement) {
-  if (!isAmount(paid_amount) || typeof paid_from_account_currency !== 'string')
-    throw invalidResponse();
-  return { name, posting_date, paid_amount, paid_from_account_currency };
+/** AI contract: first page of readable parties matching the title search; the server filters. */
+export async function searchParties(
+  api: Pick<ApiClient, 'requestDocument'>,
+  type: 'Customer' | 'Supplier',
+  search: string,
+  signal?: AbortSignal,
+) {
+  return (await readPage(api, { doctype: type, search }, signal)).map((row) => row.name);
 }
 
 /** AI contract: read one selected party under the caller's tenant session and field permissions. */
 export async function readPartyAccount(
-  api: ApiClient,
+  api: Pick<ApiClient, 'requestDocument'>,
   type: 'Customer' | 'Supplier',
   party: string,
   signal?: AbortSignal,
@@ -101,16 +110,18 @@ export async function readPartyAccount(
       api,
       customer ? 'Sales Invoice' : 'Purchase Invoice',
       { [customer ? 'customer' : 'supplier']: party },
-      ['currency', 'grand_total', 'outstanding_amount'],
-      invoice,
+      // outstanding_amount is authoritative, independent of the payment list.
+      ['currency'],
+      ['grand_total', 'outstanding_amount'],
       signal,
     ),
     listRecords(
       api,
       'Payment Entry',
       { party_type: type, party },
-      ['paid_amount', 'paid_from_account_currency'],
-      payment,
+      // paid_amount uses the source account currency.
+      ['paid_from_account_currency'],
+      ['paid_amount'],
       signal,
     ),
   ]);
