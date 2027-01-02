@@ -118,3 +118,23 @@ test('keyboard error focus has one underline and no surrounding ring', async ({ 
   await page.keyboard.press('Shift+Tab');
   await expect(type).toBeFocused();
 });
+
+test('builder tabs preserve the draft and reveal the invalid control', async ({ page }) => {
+  await page.goto('/src/views/record/harness/?scenario=checkbox&builder');
+  const title = page.getByRole('textbox', { name: /Başlık/ });
+  await title.fill('Taslak');
+  await page.getByRole('button', { name: /Ayrıntılar/ }).click();
+  await expect(title).toBeHidden();
+  const save = page.getByRole('button', { name: 'Kaydet' });
+  await save.press('Enter');
+  const checkbox = page.getByRole('checkbox');
+  await expect(checkbox).toBeFocused();
+  await checkbox.press('Space');
+  await page.getByRole('tab', { name: 'Bilgiler' }).click();
+  await expect(title).toHaveValue('Taslak');
+  await page.addStyleTag({ content: '.rv-root * { font-size: 2rem !important }' });
+  await page.getByRole('tab', { name: 'Onay' }).click();
+  await expect(checkbox).toBeChecked();
+  await save.click();
+  await expect(page.locator('main')).toHaveAttribute('data-last-saved', /"title":"Taslak"/);
+});

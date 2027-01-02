@@ -20,7 +20,7 @@ import { sampleBootstrap } from '@/mocks/fixtures';
 import { createRoot } from 'react-dom/client';
 import { EMPTY_LEAVE_CONTEXT, LEAVE_CONTEXT, LEAVE_META } from './leaveFixture';
 import { COUNTRY_RECORD, countryMeta } from './countryFixture';
-import { CHECKBOX_META } from './checkboxFixture';
+import { CHECKBOX_META, orderedCheckboxMeta } from './checkboxFixture';
 import { HARNESS_META, HARNESS_RECORD } from './expenseFixture';
 import { LifecycleHarness } from './LifecycleHarness';
 
@@ -216,7 +216,9 @@ export function HarnessApp() {
       isCountry
         ? countryMeta(language === 'tr' ? 'tr' : 'en')
         : scenario === 'checkbox'
-          ? CHECKBOX_META
+          ? params.has('builder')
+            ? orderedCheckboxMeta()
+            : CHECKBOX_META
           : isLeave
             ? LEAVE_META
             : isCwP18
