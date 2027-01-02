@@ -1,3 +1,4 @@
+import { validateDocTypeMeta } from '../schema';
 import type { DocTypeMeta } from '../types';
 
 /** Synthetic required checkbox followed by a required text field. No live adapter. */
@@ -37,3 +38,34 @@ export const CHECKBOX_META: DocTypeMeta = {
   perm_version: 'checkbox-fixture',
   mobile_cache_allowed: false,
 };
+
+export function orderedCheckboxMeta(): DocTypeMeta {
+  const [confirmed, title] = CHECKBOX_META.schema.fields;
+  const tab = {
+    fieldtype: 'Tab Break',
+    component: 'tab',
+    read_only: false,
+    sensitivity: 'standard',
+  };
+  return validateDocTypeMeta({
+    ...CHECKBOX_META,
+    schema: {
+      ...CHECKBOX_META.schema,
+      fields: [
+        { ...tab, fieldname: 'details', label: 'Bilgiler' },
+        {
+          ...tab,
+          fieldname: 'custom_section',
+          fieldtype: 'Section Break',
+          component: 'section',
+          label: 'Ayrıntılar',
+          collapsible: true,
+          collapsible_depends_on: { scope: 'doc', field: 'confirmed', op: 'falsy' },
+        },
+        title,
+        { ...tab, fieldname: 'approval', label: 'Onay' },
+        confirmed,
+      ],
+    },
+  });
+}

@@ -262,3 +262,18 @@ describe('gizlenen ya da kilitlenen alandaki anlaşılmayan metin', () => {
     expect(alert.getByText(/“Vazgeç”/)).toBeInTheDocument();
   });
 });
+
+it('omits hidden cells but keeps the row identity when a section closes', async () => {
+  const { user, saveRecord } = await open();
+  for (const name of [/Fee/, /Cost/]) {
+    const input = inputs(name)[0]!;
+    await user.clear(input);
+    await user.type(input, '12');
+  }
+  await user.click(box(/Show/));
+  await user.click(save());
+  await waitFor(() => expect(saveRecord).toHaveBeenCalledOnce());
+  const data = saveRecord.mock.calls[0]?.[0].data;
+  expect(data).not.toHaveProperty('Fee');
+  expect(data?.['Items']).toEqual([{ name: 'r1' }, { name: 'r2' }]);
+});
