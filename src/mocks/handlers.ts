@@ -1,4 +1,5 @@
 import { consentHandlers, resetConsent } from './consent';
+import { conductorHandlers } from './conductor';
 import { aiSaveHoldHandlers, holdAiSave, resetAiSaveHold } from './ai-save-hold';
 // Contract-compliant mock endpoints (SZ-12). Development and tests do not connect to a real
 // backend.
@@ -12,6 +13,7 @@ import { isEmailShape, resetUserAdminState, userAdminHandlers } from './user-adm
 import { GROUP_SUMMARY_PATH } from '@/api/group-summary';
 import { adminHandlers, resetAdminMockState } from './admin';
 import { approvalsHandlers, resetApprovalsState } from './approvals';
+import { insightsHandlers } from './insights';
 import {
   customizationHandlers,
   customizationScenarioHandlers,
@@ -835,6 +837,8 @@ export const handlers = [
   // G-97 part 2 slow-save scenario; overrides the DocType list only when that scenario is active.
   ...customizationScenarioHandlers({ guard, listRows, apiError }),
   ...consentHandlers,
+  // CW-P53 fake conductor replies (`./conductor.ts`).
+  ...conductorHandlers(guard, message),
   // CW-P34 Press invoice endpoints (`./press-billing.ts`). They answer only the sample Press origin.
   ...pressBillingHandlers,
   // CW-P35 Press plan and subscription endpoints (`./press-plans.ts`).
@@ -887,6 +891,8 @@ export const handlers = [
   ...appModulesHandlers({ guard, message, apiError, roles: () => mockState.roles }),
   // CW-P83 pending approvals, apply_workflow and add_comment (`./approvals.ts`).
   ...approvalsHandlers({ guard, message, apiError }),
+  // CW-P92 Insights dashboard read endpoints (`./insights.ts`).
+  ...insightsHandlers(guard, message),
   // CW-P41 sample account type with hidden fields. Comes before the generic schema endpoint.
   ...supportShareHandlers({ guard, message }),
   http.get('*/api/method/frappe.auth.get_logged_user', () =>

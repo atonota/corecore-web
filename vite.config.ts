@@ -159,7 +159,7 @@ export default defineConfig(({ mode }) => {
                     // already load this file.
                     {
                       name: 'module-shared',
-                      test: /src\/(?:api\/(?:provider|reseller|tour|request-order)|modules\/(?:shared|data|context|contracts|access)|app\/locale\/email)/,
+                      test: /src\/(?:api\/(?:provider|reseller|tour|request-order|idempotency|module-sdk)|modules\/(?:shared|data|context|contracts|access)|app\/locale\/email)/,
                       includeDependenciesRecursively: false,
                     },
                     // List and record screens open one after another, so they share one file.
@@ -168,7 +168,7 @@ export default defineConfig(({ mode }) => {
                     // The record page stylesheet joins too; a split stylesheet made a chunk cycle.
                     {
                       name: 'record-views',
-                      test: /src\/(?:views\/(?:record|collection)\/|modules\/approvals\/|api\/approvals\.ts|app\/(?:RecordRoute|NewRecord|record-slug)\.tsx?|shell\/pages\/(?:RecordPage\.tsx|CollectionRoute\.tsx|recordLayout\.ts|record-split\.css)|app\/locale\/(?:useNumberInput|unread-number|phone))/,
+                      test: /src\/(?:views\/(?:record|collection)\/|modules\/(?:approvals\/|record-block)|api\/approvals\.ts|app\/(?:RecordRoute|NewRecord|record-slug)\.tsx?|shell\/pages\/(?:RecordPage\.tsx|CollectionRoute\.tsx|recordLayout\.ts|record-split\.css)|app\/locale\/(?:useNumberInput|unread-number|phone))/,
                       includeDependenciesRecursively: false,
                     },
                     // The first load reads the billing live setting and the consent panel. They stay out.
@@ -176,7 +176,7 @@ export default defineConfig(({ mode }) => {
                     // entry chunk and the two chunks would import each other.
                     {
                       name: 'account-pages',
-                      test: /src\/(?:modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)|modules\/idempotent-action|api\/idempotency)/,
+                      test: /src\/(?:modules\/(?:billing|settings|site-plan)\/(?!live-config|.*onsent)|modules\/idempotent-action)/,
                       includeDependenciesRecursively: false,
                     },
                     // The two AI module pages share their model code.
@@ -194,7 +194,14 @@ export default defineConfig(({ mode }) => {
                     // The shell and translation report share controls, help markers and data hooks.
                     {
                       name: 'shared-controls',
-                      test: /src\/(?:components\/controls\/|shell\/(?:help\/(?:HelpMarker|context)\.|view-data\/))/,
+                      test: /src\/(?:components\/controls\/|shell\/(?:access\.|help\/(?:HelpMarker|context)\.|view-data\/))/,
+                      includeDependenciesRecursively: false,
+                    },
+                    // The conductor chat (CW-P53) and the AI page share the confirm card. One file is
+                    // 0.6 KB smaller than the three split chunks the bundler made without this group.
+                    {
+                      name: 'conductor',
+                      test: /src\/(?:shell\/assist\/(?:ConductorChat|conductor)|genui\/(?:blocks\/(?:ConfirmView|ChangeTable|useDecision|ServerText)|useGenuiStrings|strings\.ts|reply-language))/,
                       includeDependenciesRecursively: false,
                     },
                   ]),

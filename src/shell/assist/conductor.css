@@ -1,0 +1,62 @@
+/* Conductor chat (CW-P53). Phone first: one column from 320 CSS px. Values are tokens. */
+.conductor,
+.conductor-turns,
+.conductor-turns > li,
+.conductor-answer,
+.conductor-form {
+  display: grid;
+  gap: var(--shell-space-lg);
+  min-width: 0;
+  font-size: var(--shell-fs);
+}
+
+.conductor-turns {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conductor-facts {
+  display: grid;
+  gap: var(--shell-space-md);
+  margin: 0;
+}
+
+.conductor-facts > div {
+  display: grid;
+  gap: var(--shell-space-xs);
+  min-width: 0;
+}
+
+.conductor-facts dt {
+  color: var(--shell-tx2);
+}
+
+.conductor-facts dd {
+  margin: 0;
+}
+
+.conductor-facts .ant-select {
+  width: 100%;
+}
+
+.conductor-answer {
+  padding: var(--shell-space-lg);
+  border-radius: var(--shell-radius);
+  background: var(--shell-bg-c);
+}
+
+.conductor-answer > * {
+  margin: 0;
+}
+
+.conductor-answer h3 {
+  font-size: var(--shell-fs-md);
+  font-weight: var(--shell-hd-title-fw);
+}
+
+.conductor-answer ul {
+  display: grid;
+  gap: var(--shell-space-xs);
+  padding-inline-start: var(--shell-space-lg);
+}

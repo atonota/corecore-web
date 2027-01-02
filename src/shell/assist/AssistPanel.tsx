@@ -1,13 +1,22 @@
 import { X } from '@phosphor-icons/react';
 import type { KeyboardEvent, ReactNode, Ref, RefObject } from 'react';
-import { useId, useLayoutEffect } from 'react';
+import { lazy, Suspense, useId, useLayoutEffect, useState } from 'react';
 
 import { useMessage } from '@/app/locale';
 
 import { useReducedMotion } from '../layout/useMedia';
 import { usePresence } from '../layout/usePresence';
 import { shellTokens } from '../tokens';
+import { useViewData } from '../view-data/useViewData';
 import { AssistSample } from './AssistSample';
+// The chat styles ship with the shell. A stylesheet that loads late keeps WebKit from moving
+// focus back to the assist button when the panel closes (CW-P53).
+import './conductor.css';
+
+// The chat is in its own chunk. The shell loads it only when the conductor is connected (CW-P53).
+const ConductorChat = lazy(() =>
+  import('./ConductorChat').then((module) => ({ default: module.ConductorChat })),
+);
 
 export const ASSIST_PANEL_ID = 'shell-assist';
 
@@ -26,7 +35,8 @@ interface AssistPanelProps {
   closeRef: Ref<HTMLButtonElement>;
   /**
    * Panel content. The content belongs to the `ai-studio` work; the shell only provides the slot.
-   * Without content the panel shows the sample flow of the six steps (AJA-4330).
+   * Without content the panel shows the conductor chat when it is connected (CW-P53),
+   * otherwise the sample flow of the six steps (AJA-4330).
    */
   children?: ReactNode;
 }
@@ -46,6 +56,10 @@ export function AssistPanel({
 }: AssistPanelProps) {
   const m = useMessage();
   const titleId = useId();
+  const conductor = useViewData()?.conductor;
+  // The chat chunk loads when the panel first opens. It then stays mounted, so the chat is kept.
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
   // On a tablet the panel slides out when it closes (AJA-5235). During the motion it stays drawn,
   // but it is out of the accessibility tree and takes no input. Other modes hide it at once.
   const reduced = useReducedMotion();
@@ -94,7 +108,18 @@ export function AssistPanel({
           <X aria-hidden="true" />
         </button>
       </div>
-      <div className="shell-assist-body">{children ?? <AssistSample />}</div>
+      <div className="shell-assist-body">
+        {children ??
+          (conductor ? (
+            opened && (
+              <Suspense fallback={null}>
+                <ConductorChat conductor={conductor} />
+              </Suspense>
+            )
+          ) : (
+            <AssistSample />
+          ))}
+      </div>
     </div>
   );
 }

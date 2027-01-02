@@ -210,6 +210,7 @@ describe('bayi menüsü ve "Müşteriler" sayfası (G-169, G-170)', () => {
       'Modüller',
       'Panel kapsamı',
       'Kimlik',
+      'Panolar',
       'Site ve plan',
       'Yapay zekâ işlemleri',
       'Genel ayarlar',

@@ -22,8 +22,8 @@ const isCompact = (page: Page) => {
   return !!vp && (vp.width <= 767 || vp.height <= 499);
 };
 
-async function ready(page: Page) {
-  await page.goto('/');
+async function ready(page: Page, path = '/') {
+  await page.goto(path);
   await expect(page.locator('.shell')).toBeVisible();
   const trigger = page.getByRole('button', { name: 'Asistan', exact: true });
   await expect(trigger).toBeVisible();
@@ -256,11 +256,15 @@ test.describe('odak perdesi', () => {
   });
 });
 
+// The product panel talks to the conductor (CW-P53). The harness page has no conductor, so it
+// still shows the sample flow. The layout checks below run on the product panel.
+const SAMPLE = '/src/shell/harness/?yol=/';
+
 test.describe('örnek akış (AJA-4330)', () => {
   const STEPS = ['Niyet', 'Plan', 'Önizleme', 'Onay', 'Uygulama', 'Geri alma önerisi'];
 
   test('altı adım sırayla görünür, "Örnek" işareti ve not vardır', async ({ page }) => {
-    const trigger = await ready(page);
+    const trigger = await ready(page, SAMPLE);
     await trigger.click();
     await expect(panel(page)).toBeVisible();
     await expect(panel(page).getByText('Örnek', { exact: true })).toBeVisible();
@@ -274,7 +278,7 @@ test.describe('örnek akış (AJA-4330)', () => {
   });
 
   test('kip seçimi ok tuşlarıyla değişir', async ({ page }) => {
-    const trigger = await ready(page);
+    const trigger = await ready(page, SAMPLE);
     await trigger.click();
     const group = panel(page).getByRole('radiogroup', { name: 'Kip' });
     const ask = group.getByRole('radio', { name: 'Sor' });

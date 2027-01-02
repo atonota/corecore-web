@@ -51,9 +51,13 @@ export function collectionVariables(
     '--collection-sheet-radius': 'var(--r-surface-lg)',
   } as CSSProperties;
 }
-export const collectionViewOptions = source.header.viewTypes
-  .filter((view) => view.value !== 'form')
-  .map(({ value }) => ({ value }));
+/** The source has no calendar type. The calendar is added last (CW-P160). */
+export const collectionViewOptions = [
+  ...source.header.viewTypes
+    .filter((view) => view.value !== 'form')
+    .map(({ value }) => ({ value })),
+  { value: 'calendar' },
+];
 
 /** Row height levels. On a touch screen the row is at least `lg`. */
 export type CollectionRowHeight = 'sm' | 'md' | 'lg';
