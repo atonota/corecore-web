@@ -197,6 +197,13 @@ export default defineConfig(({ mode }) => {
                       test: /src\/(?:components\/controls\/|shell\/(?:access\.|help\/(?:HelpMarker|context)\.|view-data\/))/,
                       includeDependenciesRecursively: false,
                     },
+                    // The conductor chat (CW-P53) and the AI page share the confirm card. One file is
+                    // 0.6 KB smaller than the three split chunks the bundler made without this group.
+                    {
+                      name: 'conductor',
+                      test: /src\/(?:shell\/assist\/(?:ConductorChat|conductor)|genui\/(?:blocks\/(?:ConfirmView|ChangeTable|useDecision|ServerText)|useGenuiStrings|strings\.ts|reply-language))/,
+                      includeDependenciesRecursively: false,
+                    },
                   ]),
             ],
           },

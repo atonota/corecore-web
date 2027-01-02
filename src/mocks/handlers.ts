@@ -1,4 +1,5 @@
 import { consentHandlers, resetConsent } from './consent';
+import { conductorHandlers } from './conductor';
 import { aiSaveHoldHandlers, holdAiSave, resetAiSaveHold } from './ai-save-hold';
 // Contract-compliant mock endpoints (SZ-12). Development and tests do not connect to a real
 // backend.
@@ -835,6 +836,8 @@ export const handlers = [
   // G-97 part 2 slow-save scenario; overrides the DocType list only when that scenario is active.
   ...customizationScenarioHandlers({ guard, listRows, apiError }),
   ...consentHandlers,
+  // CW-P53 fake conductor replies (`./conductor.ts`).
+  ...conductorHandlers(guard, message),
   // CW-P34 Press invoice endpoints (`./press-billing.ts`). They answer only the sample Press origin.
   ...pressBillingHandlers,
   // CW-P35 Press plan and subscription endpoints (`./press-plans.ts`).

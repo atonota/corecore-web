@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 
 import type { AgentSource, AgentTransport } from '@/ai/agent/types';
 import type { TranslationReportRequest } from '@/api';
+import type { ConductorClient } from '@/api/conductor-client';
 import type { ModuleEnvironment } from '@/modules';
 import type { SaveLanguage } from '@/app/locale';
 import type { CollectionDefinition, CollectionSource, SavedView } from '@/views/collection';
@@ -300,6 +301,8 @@ export interface ShellViewData {
   help?: ShellHelpData;
   /** Global search (G-93). Without it the command field offers menu navigation only. */
   search?: ShellSearchData;
+  /** Conductor chat (CW-P53). Without it the assist panel shows the sample flow. */
+  conductor?: ConductorClient;
   /** Unread notifications (G-93). If absent, the counter is hidden. */
   notifications?: ShellNotificationData;
   /** Same-origin tenant logo path (`/files/...`) from bootstrap branding (G-67). */
