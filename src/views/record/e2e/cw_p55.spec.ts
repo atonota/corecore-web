@@ -146,14 +146,16 @@ test('quick add keeps the mounted draft on expansion and returns focus on cancel
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const cancel = page.getByRole('button', { name: /Vazgeç|Cancel/ }).first();
-  const dismiss = page.waitForEvent('dialog');
-  await cancel.press('Enter');
-  await (await dismiss).dismiss();
+  await Promise.all([
+    page.waitForEvent('dialog').then((dialog) => dialog.dismiss()),
+    cancel.press('Enter'),
+  ]);
   await expect(cancel).toBeFocused();
   await expect(title).toHaveValue('Örnek taslak');
-  const accept = page.waitForEvent('dialog');
-  await cancel.press('Enter');
-  await (await accept).accept();
+  await Promise.all([
+    page.waitForEvent('dialog').then((dialog) => dialog.accept()),
+    cancel.press('Enter'),
+  ]);
   await expect(quick).toBeFocused();
   await expect(page).toHaveURL(/customer\?size=20$/);
 });

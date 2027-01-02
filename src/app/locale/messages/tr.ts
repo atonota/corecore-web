@@ -1,3 +1,4 @@
+import { conductorTr } from './conductor-tr';
 import { moduleMessages } from './modules-tr';
 import { base } from './base-tr';
 import { operatorTr } from './operator-tr';
@@ -11,6 +12,7 @@ import type { MessageKey } from './en-GB';
 export const tr: Catalog<MessageKey> = {
   ...base,
   ...operatorTr,
+  ...conductorTr,
   'aiStudio.notConnected.body':
     'Bu panel henüz model geçidine bağlı değil. Bu yüzden asistan yanıt veremez.',
   'aiStudio.notConnected.next': 'Bağlantı kurulunca sohbet bu sayfada açılır.',
@@ -52,6 +54,14 @@ export const tr: Catalog<MessageKey> = {
   'collection.filters.listLabel': 'Etkin süzgeçler',
   'collection.filters.none': 'Etkin süzgeç yok.',
   'collection.filters.remove': 'Kaldır',
+  'collection.calendar.intro': 'Gündem yalnız bu sayfadaki kayıtları kapsar.',
+  'collection.calendar.invalid':
+    '{count, plural, other {# kaydın başlangıç tarihi eksik veya geçersiz.}}',
+  'collection.calendar.label': 'Gündem',
+  'collection.calendar.missingField': 'Bu görünüm için başlangıç tarihi alanı tanımlanmamış.',
+  'collection.range.from': 'Başlangıç tarihi',
+  'collection.range.to': 'Bitiş tarihi',
+  'collection.viewType.option.calendar': 'Takvim',
   'collection.gantt.caption': 'İşlerin başlangıç ve bitiş tarihleri',
   'collection.gantt.intro': 'Zaman çizelgesi yalnız bu sayfadaki kayıtları kapsar.',
   'collection.gantt.invalid':
@@ -81,6 +91,11 @@ export const tr: Catalog<MessageKey> = {
   'collection.report.missingField': 'Bu rapor için gruplama alanı tanımlanmamış.',
   'collection.report.pageScope': 'Rapor yalnız bu sayfadaki kayıtları kapsar.',
   'collection.row.select': '{name} seç',
+  'collection.saveView.cancel': 'Vazgeç',
+  'collection.saveView.failed': 'Görünüm kaydedilemedi.',
+  'collection.saveView.name': 'Görünüm adı',
+  'collection.saveView.open': 'Görünüm olarak ekle',
+  'collection.saveView.submit': 'Kaydet',
   'collection.savedView.all': 'Tümü',
   'collection.savedView.legend': 'Kayıtlı görünüm',
   'collection.search.label': 'Kayıt ara',
@@ -492,17 +507,17 @@ export const tr: Catalog<MessageKey> = {
   'record.sourceLeaveBalance': 'İzin kayıtlarından hesaplandı.',
   'record.sourceLeaveType': 'İzin türü kaydından geldi.',
   'record.statusCancelled': 'İptal',
-  'record.submitAction': 'Onayla',
-  'record.submitConfirmTitle': 'Bu kaydı onaylamak istiyor musunuz?',
-  'record.submitConfirmBody': 'Onaylı kayıt düzenlenemez. Kaydı sonra iptal edebilirsiniz.',
-  'record.submitConfirmAction': 'Kaydı onayla',
+  'record.submitAction': 'Kesinleştir',
+  'record.submitConfirmTitle': 'Bu kaydı kesinleştirmek istiyor musunuz?',
+  'record.submitConfirmBody': 'Kesinleşen kayıt düzenlenemez.',
+  'record.submitConfirmAction': 'Kaydı kesinleştir',
   'record.cancelDocAction': 'İptal et',
   'record.cancelConfirmTitle': 'Bu kaydı iptal etmek istiyor musunuz?',
   'record.cancelConfirmBody':
     'İptal edilen kayıt düzenlenemez. “Değiştir” düğmesi yeni bir taslak açar.',
   'record.cancelConfirmAction': 'Kaydı iptal et',
   'record.actionForbidden': 'Bu işlem için yetkiniz yok.',
-  'record.submitResult': 'Kayıt onaylandı.',
+  'record.submitResult': 'Kayıt kesinleşti.',
   'record.cancelResult': 'Kayıt iptal edildi.',
   'record.saveResult': 'Kayıt kaydedildi.',
   'record.uploadWaitAction': 'Dosya yükleniyor',
@@ -510,7 +525,7 @@ export const tr: Catalog<MessageKey> = {
   'record.amendAction': 'Değiştir',
   'record.keepAction': 'Vazgeç',
   'record.statusDraft': 'Taslak',
-  'record.statusSubmitted': 'Onaylı',
+  'record.statusSubmitted': 'Kesin',
   'record.tableActionsColumn': 'İşlem',
   'record.tableAddRow': 'Satır ekle',
   'record.tableEmpty': 'Henüz satır eklenmedi.',
