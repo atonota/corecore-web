@@ -19,6 +19,7 @@ import { CRITICAL_MESSAGES, criticalKeys } from './critical';
 import type { MessageKey } from './en-GB';
 import {
   formatMessage,
+  messageArguments,
   MessageFormatError,
   type Catalog,
   type MessageValues,
@@ -46,6 +47,11 @@ import {
   type TenantTerms,
   type TermOverride,
 } from './tenant-terms';
+import {
+  getTranslationDraft,
+  markMessageWithKey,
+  useTranslateModeSnapshot,
+} from './translate-mode';
 
 export { formatMessage, messageArguments, MessageFormatError } from './format-message';
 export type { MessageKey } from './en-GB';
@@ -392,11 +398,39 @@ interface ResolveContext {
   readonly terms?: TenantTerms | null | undefined;
 }
 
+/** Resolve the editable template without substituting values or collapsing ICU branches. */
+export function useMessageTemplate(key: MessageKey): string {
+  const formatLocale = catalogOf(useLanguage());
+  const requestedLocale = useRequestedLocaleTag() || formatLocale;
+  const terms = useTenantTerms() ?? activeTenantTerms;
+  const siteUrl = useCatalogSiteUrl() ?? activeSiteUrl;
+  return resolveLayeredMessage(
+    { requestedLocale, formatLocale, fallbackLocale: SOURCE_CATALOG, terms, siteUrl },
+    key,
+    null,
+  );
+}
+
 function resolveLayeredMessage(
   ctx: ResolveContext,
   key: MessageKey,
-  values?: MessageValues,
+  values?: MessageValues | null,
 ): string {
+  function render(locale: string, text: string, transform?: (part: string) => string) {
+    if (values === null && messageArguments(text).length) return text;
+    return formatMessage(locale, text, values ?? undefined, transform);
+  }
+
+  const draft =
+    getTranslationDraft(ctx.requestedLocale, key) ?? getTranslationDraft(ctx.formatLocale, key);
+  if (draft !== undefined) {
+    try {
+      const formatted = render(ctx.formatLocale, draft);
+      if (formatted.trim() !== '') return formatted;
+    } catch (error) {
+      if (!(error instanceof MessageFormatError)) throw error;
+    }
+  }
   const chain = variantChainFor(ctx.requestedLocale);
   const { fallbackLocale } = ctx;
   const allowTerms = !isCriticalMessageKey(key) && Boolean(ctx.terms?.overrides.length);
@@ -436,7 +470,7 @@ function resolveLayeredMessage(
         (englishSourceText && override.source_text === englishSourceText)
       ) {
         try {
-          const formatted = formatMessage(ctx.formatLocale, override.translated_text, values);
+          const formatted = render(ctx.formatLocale, override.translated_text);
           if (formatted.trim() !== '') return formatted;
         } catch (error) {
           if (!(error instanceof MessageFormatError)) throw error;
@@ -456,7 +490,7 @@ function resolveLayeredMessage(
     for (const rawMessage of layerMessages) {
       if (typeof rawMessage !== 'string' || rawMessage.trim() === '') continue;
       try {
-        const formatted = formatMessage(renderLocale, rawMessage, values, transformPart);
+        const formatted = render(renderLocale, rawMessage, transformPart);
         if (formatted.trim() !== '') {
           if (
             candidateTag === SOURCE_CATALOG &&
@@ -524,11 +558,13 @@ export function useMessage(): (key: MessageKey, values?: MessageValues) => strin
   const terms = useTenantTerms();
   const siteUrl = useCatalogSiteUrl();
   const snapshot = useSyncExternalStore(subscribeCatalog, getCatalogSnapshot, getCatalogSnapshot);
+  const { active: translateModeActive, revision: translateRevision } = useTranslateModeSnapshot();
   const formatLocale = catalogOf(language);
 
   return useCallback(
     (key: MessageKey, values?: MessageValues) => {
       void snapshot;
+      void translateRevision;
       if (pseudo) return pseudo.translate(key, values);
       if (!bundledCatalogs[formatLocale]) {
         void loadBundledCatalog(formatLocale);
@@ -544,8 +580,20 @@ export function useMessage(): (key: MessageKey, values?: MessageValues) => strin
         key,
         values,
       );
-      return remember({ key, locale: uiLocale, text });
+      remember({ key, locale: uiLocale, text });
+      return translateModeActive && typeof document !== 'undefined'
+        ? markMessageWithKey(key, text)
+        : text;
     },
-    [uiLocale, requestedTag, terms, siteUrl, snapshot, formatLocale],
+    [
+      uiLocale,
+      requestedTag,
+      terms,
+      siteUrl,
+      snapshot,
+      formatLocale,
+      translateModeActive,
+      translateRevision,
+    ],
   );
 }

@@ -79,6 +79,13 @@ const SCENARIOS: Record<string, () => void> = {
   'rol-tenant-admin-assistant': () => setRole('Tenant Admin Assistant'),
   'rol-reseller-admin': () => setRole('Reseller Admin'),
   'rol-reseller-assistant': () => setRole('Reseller Assistant'),
+  /** Translator role authorized to open in-context translation editing mode (CW-P21). */
+  'rol-translator': () => {
+    mockState.roles = ['Website User', 'Translator'];
+  },
+  cevirmen: () => {
+    mockState.roles = ['Website User', 'Translator'];
+  },
   /** A platform operator with the Press operator role (CW-P37). No tenant type is readable. */
   'rol-operator': () => {
     mockState.roles = ['Website User', SESSION_OPERATOR_ROLE];

@@ -18,6 +18,7 @@ import {
   useSetTenantTerms,
   type SaveLanguage,
 } from './locale';
+import { readTranslateChoice } from './locale/messages/translate-mode';
 import { MISSING_KEYS_PATH, startMissingKeyReporter } from './locale/messages';
 import { onCatalogRevalidate } from './locale/messages/remote-catalog';
 import { usableModuleEnvironment, type ModuleEnvironmentKey } from './module-environment';
@@ -62,6 +63,9 @@ const loadModuleEnvironment = () => import('@/shell/view-data/modules');
 const BOOT_LANGUAGE_WAIT_MS = 2000;
 
 const ProductPage = lazy(() => import('@/auth/product/ProductPage'));
+
+/** The translator in-context editing runtime loads only when `?translate=on` is requested (CW-P21). */
+const TranslateModeRuntime = lazy(() => import('./locale/messages/TranslateModeRuntime'));
 
 /**
  * Once the session opens, takes the language from the user language in the bootstrap data (IC-12).
@@ -197,9 +201,17 @@ function UserLanguage({
     setDensityHint,
     onReady,
   ]);
+  const translateRequested =
+    typeof window !== 'undefined' &&
+    readTranslateChoice({ search: window.location.search, storage: window.sessionStorage });
   // The panel opens when the user's own language text is in memory.
   return (
     <TextGate waiting={<CheckingScreen />}>
+      {translateRequested ? (
+        <Suspense fallback={null}>
+          <TranslateModeRuntime key={session.config.siteUrl} api={session.api} user={user} />
+        </Suspense>
+      ) : null}
       {children ?? (
         <SignedIn
           session={session}

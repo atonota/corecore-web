@@ -75,6 +75,7 @@ import {
   sampleTools,
 } from './fixtures';
 import { sampleCommunicationMeta, sampleCommunications } from './communication';
+import { sampleTranslationMetadata } from './translation-metadata';
 
 const COMMUNICATION_DOCTYPE = sampleCommunicationMeta.schema.name;
 
@@ -174,6 +175,8 @@ export const mockState: {
   languageSaveRejected: boolean;
   /** Unread `Notification Log` count of the sample user (G-93). */
   unreadNotifications: number;
+  /** Saved draft translations keyed by catalogue tag and message key (CW-P21). */
+  translationDrafts: Map<string, Map<string, string>>;
   /** Enabled site languages in the boot data. A scenario adds Finnish (CW-P20). */
   languages: { code: string; name: string }[];
   /**
@@ -224,18 +227,14 @@ export const mockState: {
   /** Product list reply. `late` answers after 2 seconds. `fail-once` answers 500 to the first request. */
   productsReply: 'ok' | 'late' | 'fail-once';
 } = {
-  bootLocale: undefined,
-  trendColors: null,
+  translationDrafts: new Map<string, Map<string, string>>(),
   products: [],
   productsReply: 'ok',
   unreadNotifications: 0,
+  branding: { logo_url: null, primary_color: null },
   languages: sampleBootstrap.languages.map((item) => ({ ...item })),
   missingKeyBeacons: [],
   translationReports: [],
-  messageCatalogs: new Map(),
-  termOverrides: [],
-  termsVersion: 1,
-  densityHint: undefined,
   userLanguage: storedUserLanguage(),
   languageSaveRejected: false,
   roles: [...sampleBootstrap.user.roles],
@@ -252,13 +251,18 @@ export const mockState: {
   aiAccounts: new Map(sampleAiAccounts.map((item) => [item.name, { ...item }])),
   aiConnections: new Map(sampleAiConnections.map((item) => [item.name, { ...item }])),
   providerBusy: false,
-  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
   signedIn: true,
   proposals: new Map<string, ReturnType<typeof sampleProposal>>(),
   records: sampleRecords(),
   deleteDenied: new Set<string>(),
   installations: sampleInstallations.map((item) => ({ ...item })),
-  branding: { logo_url: null, primary_color: null },
+  trendColors: null,
+  messageCatalogs: new Map(),
+  termOverrides: [],
+  termsVersion: 1,
+  densityHint: undefined,
+  guardian: { country: 'SE', age: 14, guardian_consent_required: false, status: 'not_required' },
+  bootLocale: undefined,
   accessCheck: 'ok',
 };
 
@@ -311,6 +315,7 @@ export function resetMockState(): void {
   mockState.userLanguage = sampleBootstrap.user.language;
   mockState.languageSaveRejected = false;
   mockState.unreadNotifications = 0;
+  mockState.translationDrafts.clear();
   mockState.languages = sampleBootstrap.languages.map((item) => ({ ...item }));
   mockState.missingKeyBeacons = [];
   mockState.translationReports = [];
@@ -1895,5 +1900,60 @@ export const handlers = [
       );
     }
     return message(sampleModel((await request.json()) as CompletionBody));
+  }),
+
+  // In-context translation session and draft save endpoints (CW-P21, representing CC-P298 / CC-P304).
+  http.get('*/api/method/platform_core.api.translation.get_session', ({ request }) => {
+    const denied = guard(request, { write: false });
+    if (denied) return denied;
+    if (!mockState.roles.includes('Translator')) return apiError(403, 'PermissionError');
+    const language =
+      new URL(request.url).searchParams.get('language')?.trim() ||
+      mockState.userLanguage ||
+      'en-GB';
+    const drafts = Object.fromEntries(mockState.translationDrafts.get(language) ?? []);
+    return message({ authorized: true, language, drafts, metadata: sampleTranslationMetadata });
+  }),
+
+  http.post('*/api/method/platform_core.api.translation.save_draft', async ({ request }) => {
+    const denied = guard(request, { write: true });
+    if (denied) return denied;
+    if (!mockState.roles.includes('Translator')) return apiError(403, 'PermissionError');
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const key = typeof body?.['key'] === 'string' ? body['key'].trim() : '';
+    const language = typeof body?.['language'] === 'string' ? body['language'].trim() : '';
+    const sourceText = typeof body?.['source_text'] === 'string' ? body['source_text'] : '';
+    const translatedText =
+      typeof body?.['translated_text'] === 'string' ? body['translated_text'].trim() : '';
+    const maxLength =
+      typeof body?.['max_length'] === 'number' && Number.isInteger(body['max_length'])
+        ? body['max_length']
+        : undefined;
+    if (!key || !language || !sourceText || !translatedText || body?.['status'] !== 'draft') {
+      return apiError(422, 'ValidationError');
+    }
+    if (maxLength !== undefined) {
+      let count = 0;
+      for (const _ of new Intl.Segmenter(language, { granularity: 'grapheme' }).segment(
+        translatedText,
+      )) {
+        count += 1;
+      }
+      if (count > maxLength) return apiError(422, 'ValidationError');
+    }
+    let bucket = mockState.translationDrafts.get(language);
+    if (!bucket) {
+      bucket = new Map<string, string>();
+      mockState.translationDrafts.set(language, bucket);
+    }
+    bucket.set(key, translatedText);
+    return message({
+      key,
+      language,
+      source_text: sourceText,
+      translated_text: translatedText,
+      status: 'draft',
+      context: typeof body?.['context'] === 'string' ? body['context'] : null,
+    });
   }),
 ];

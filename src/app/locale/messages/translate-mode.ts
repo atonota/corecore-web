@@ -1,0 +1,124 @@
+import { useSyncExternalStore } from 'react';
+
+import type { MessageKey } from './en-GB';
+
+/** Query parameter that requests in-context translation editing mode. Example: `?translate=on`. */
+export const TRANSLATE_PARAM = 'translate';
+
+/** Session storage key that keeps the translator's mode choice across in-tab navigation. */
+export const TRANSLATE_STORAGE_KEY = 'atonota.translate-mode';
+
+/** Attribute placed on every rendered catalogue text element while translator mode is active. */
+export const MESSAGE_KEY_ATTR = 'data-message-key';
+
+/** Unicode Plane 14 tag delimiters used to carry the message key from `useMessage()` to the DOM cleaner. */
+const TAG_OPEN = '\u{E0001}';
+const TAG_CLOSE = '\u{E007F}';
+/** Offset of the Plane 14 tag block. The runtime adds it back to decode the key. */
+export const TAG_OFFSET = 0xe0000;
+
+/**
+ * Reads whether the URL or tab session asked for translation editing mode.
+ * Asking for the mode never grants access on its own: the server must still authorize the session.
+ */
+export function readTranslateChoice(input: {
+  search: string;
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
+}): boolean {
+  const asked = new URLSearchParams(input.search).get(TRANSLATE_PARAM)?.trim().toLowerCase();
+  try {
+    if (asked === 'on') input.storage?.setItem(TRANSLATE_STORAGE_KEY, 'on');
+    else if (asked === 'off') input.storage?.removeItem(TRANSLATE_STORAGE_KEY);
+    else return input.storage?.getItem(TRANSLATE_STORAGE_KEY) === 'on';
+  } catch {
+    // Blocked storage keeps only the URL choice.
+  }
+  return asked === 'on';
+}
+
+/** Encodes an ASCII catalogue key as invisible Plane 14 tag characters ahead of the formatted message. */
+export function markMessageWithKey(key: MessageKey, formatted: string): string {
+  let encoded = TAG_OPEN;
+  for (let i = 0; i < key.length; i += 1) {
+    const code = key.charCodeAt(i);
+    if (code >= 0x20 && code <= 0x7e) {
+      encoded += String.fromCodePoint(TAG_OFFSET + code);
+    }
+  }
+  encoded += TAG_CLOSE;
+  return `${encoded}${formatted}`;
+}
+
+type Listener = () => void;
+
+let modeActive = false;
+let revision = 0;
+const draftsByCatalog = new Map<string, Map<string, string>>();
+const listeners = new Set<Listener>();
+
+function emit(): void {
+  revision += 1;
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Sets whether translator editing mode is active after server authorization completes. */
+export function setTranslateModeActive(active: boolean): void {
+  if (modeActive === active) return;
+  modeActive = active;
+  emit();
+}
+
+/** Replaces the loaded server draft map for one target catalogue (for example `tr-TR`). */
+export function setTranslationDrafts(
+  catalog: string,
+  drafts: Readonly<Record<string, string>>,
+): void {
+  const next = new Map<string, string>();
+  for (const [key, value] of Object.entries(drafts)) {
+    if (typeof value === 'string' && value.trim() !== '') next.set(key, value);
+  }
+  draftsByCatalog.set(catalog, next);
+  emit();
+}
+
+/** Stores one saved draft translation and triggers an immediate UI update. */
+export function setTranslationDraft(catalog: string, key: MessageKey, text: string): void {
+  let bucket = draftsByCatalog.get(catalog);
+  if (!bucket) {
+    bucket = new Map<string, string>();
+    draftsByCatalog.set(catalog, bucket);
+  }
+  if (bucket.get(key) === text) return;
+  bucket.set(key, text);
+  emit();
+}
+
+/** Looks up an active draft override for `(catalog, key)`. */
+export function getTranslationDraft(catalog: string, key: MessageKey): string | undefined {
+  return draftsByCatalog.get(catalog)?.get(key);
+}
+
+/** Resets active mode and all in-memory draft translations (used on sign-out and test cleanup). */
+export function resetTranslateMode(): void {
+  const changed = modeActive || draftsByCatalog.size > 0;
+  modeActive = false;
+  draftsByCatalog.clear();
+  if (changed) emit();
+}
+
+/** Subscribes React components to translator mode activation and live draft edits. */
+export function useTranslateModeSnapshot(): { active: boolean; revision: number } {
+  const currentRevision = useSyncExternalStore(
+    subscribe,
+    () => revision,
+    () => 0,
+  );
+  return { active: modeActive, revision: currentRevision };
+}
