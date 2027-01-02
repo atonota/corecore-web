@@ -80,3 +80,62 @@ test('CW-P58: an account without purchasing access sees no purchasing menu', asy
   });
   await expect(page.getByRole('list', { name: 'Satın alma' })).toHaveCount(0);
 });
+
+test('CW-P58-A: a request for quotation is previewed and closing the preview sends nothing', async ({
+  page,
+}) => {
+  await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
+    MOCK_SCENARIO_KEY,
+    'satin-alma',
+  ] as const);
+  const sends: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/api/resource/Request'))
+      sends.push(request.url());
+  });
+  await page.goto('/buying/Request%20for%20Quotation/TI-0001');
+  const block = page.getByRole('region', { name: 'Teklif isteğini gönder' });
+  const open = block.getByRole('button', { name: 'Önizle ve gönder' });
+  await expect(open).toBeVisible({ timeout: 30_000 });
+
+  const dialog = page.getByRole('dialog', { name: 'Teklif isteğini gönder' });
+  // WebKit drops a click on a dialog that still zooms in. Clicks wait for the motion to end.
+  const openPreview = async () => {
+    await open.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog).not.toHaveClass(/ant-zoom-appear|ant-zoom-enter/);
+  };
+  await openPreview();
+  await expect(dialog.getByRole('list', { name: 'Alıcılar' }).getByRole('listitem')).toHaveText([
+    'Örnek Tedarikçi A · a@example.test',
+  ]);
+  await expect(dialog.getByRole('list', { name: 'Kalemler' }).getByRole('listitem')).toHaveText([
+    'Örnek kalem · 5 Adet',
+  ]);
+  const shown = await dialog.evaluate((box) => ({
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    right: box.getBoundingClientRect().right - document.documentElement.clientWidth,
+    small: [...box.querySelectorAll('li, p, h3, button span')]
+      .filter((el) => Number.parseFloat(getComputedStyle(el).fontSize) < 14)
+      .map((el) => el.textContent),
+    font: getComputedStyle(box).fontFamily,
+  }));
+  expect(shown.overflow).toBeLessThanOrEqual(0);
+  expect(shown.right).toBeLessThanOrEqual(0);
+  expect(shown.small).toEqual([]);
+  expect(shown.font.split(',')[0]).toMatch(/Outfit/);
+
+  // Closing with the button or with Escape keeps the draft and sends nothing.
+  await dialog.getByRole('button', { name: 'Taslak kalsın' }).click();
+  await expect(dialog).toBeHidden();
+  await openPreview();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect(sends).toEqual([]);
+
+  // Confirming sends the request once.
+  await openPreview();
+  await dialog.getByRole('button', { name: 'Teklif isteğini gönder' }).click();
+  await expect(block.getByRole('status')).toHaveText('Tedarikçilere gönderildi.');
+  expect(sends).toHaveLength(1);
+});

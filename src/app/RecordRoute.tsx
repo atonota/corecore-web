@@ -380,7 +380,7 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       onAmended={openCopy}
       leaveGuard={guarded ? leaveGuard : undefined}
       onScreenState={sharing ? reportShare : undefined}
-      blocks={<ModuleRecordBlocks doctype={pageDoctype} name={recordName} />}
+      blocks={<ModuleRecordBlocks doctype={pageDoctype} name={recordName} api={api} />}
     />
   );
 }

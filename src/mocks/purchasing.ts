@@ -27,6 +27,18 @@ export const samplePurchasingRows: Readonly<Record<string, readonly Row[]>> = {
   ],
 };
 
+/** Child rows of the sample request for quotation (CW-P58-A). Supplier B gets no email. */
+const rfqDetail = {
+  suppliers: [
+    { supplier: 'TED-0001', supplier_name: 'Örnek Tedarikçi A', email_id: 'a@example.test' },
+    { supplier: 'TED-0002', supplier_name: 'Örnek Tedarikçi B', send_email: 0 },
+  ],
+  items: [{ item_code: 'KALEM-1', item_name: 'Örnek kalem', qty: 5, uom: 'Adet' }],
+};
+const RFQ = 'Request for Quotation';
+/** Submitted requests of this page load. The record form reads them back as sent. */
+const sentRfqs = new Set<string>();
+
 interface Helpers {
   readable: () => ReadonlySet<string>;
   signedIn: () => boolean;
@@ -58,7 +70,21 @@ export function purchasingHandlers({ readable, signedIn, listRows }: Helpers) {
       if (!signedIn()) return expired();
       const row = rows.find((r) => r.name === String(params.name));
       if (!row) return HttpResponse.json({ exc_type: 'DoesNotExistError' }, { status: 404 });
-      return HttpResponse.json({ data: { doctype, docstatus: 0, ...row } as JsonBodyType });
+      const extra = doctype === RFQ ? rfqDetail : {};
+      const docstatus = doctype === RFQ && sentRfqs.has(row.name) ? 1 : 0;
+      return HttpResponse.json({ data: { doctype, docstatus, ...row, ...extra } as JsonBodyType });
+    }),
+    // Submitting a draft request sends it to the suppliers. An old `modified` value is refused.
+    http.put('*/api/resource/:doctype/:name', async ({ request, params }) => {
+      const rows = rowsOf(String(params.doctype), readable());
+      if (!rows || String(params.doctype) !== RFQ) return undefined;
+      if (!signedIn()) return expired();
+      const row = rows.find((r) => r.name === String(params.name));
+      const body = (await request.json()) as { docstatus?: unknown; modified?: unknown };
+      if (!row || sentRfqs.has(row.name) || body.docstatus !== 1 || body.modified !== row.modified)
+        return HttpResponse.json({ exc_type: 'TimestampMismatchError' }, { status: 409 });
+      sentRfqs.add(row.name);
+      return HttpResponse.json({ data: { doctype: RFQ, docstatus: 1, ...row, ...rfqDetail } });
     }),
   ];
 }

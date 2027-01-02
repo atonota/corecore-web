@@ -283,6 +283,13 @@ export const moduleMessages = {
   'modules.buying.invoice': 'Purchase invoices',
   'modules.buying.order': 'Purchase orders',
   'modules.buying.rfq': 'Requests for quotation',
+  'modules.buying.rfqPreview.failed': 'The request was not sent. Try again.',
+  'modules.buying.rfqPreview.items': 'Items',
+  'modules.buying.rfqPreview.keep': 'Keep as draft',
+  'modules.buying.rfqPreview.open': 'Preview and send',
+  'modules.buying.rfqPreview.recipients': 'Recipients',
+  'modules.buying.rfqPreview.sent': 'Sent to the suppliers.',
+  'modules.buying.rfqPreview.title': 'Send the request',
   'modules.buying.section': 'Purchasing',
   'modules.buying.supplier': 'Suppliers',
   'modules.recordBlocks.customization.body':

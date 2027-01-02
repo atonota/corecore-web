@@ -28,7 +28,7 @@ function lazyBlock(block: RecordBlockRegistration): ComponentType<RecordBlockPro
   return loaded;
 }
 
-export default function ModuleRecordBlocks({ doctype, name }: RecordBlockProps) {
+export default function ModuleRecordBlocks({ doctype, name, api }: RecordBlockProps) {
   const m = useMessage();
   const access = useShellAccess();
   const readable = access?.ready ? access.readable : null;
@@ -46,7 +46,7 @@ export default function ModuleRecordBlocks({ doctype, name }: RecordBlockProps) 
           <section key={block.id} className="rv-section-card" aria-label={m(block.label)}>
             <BlockBoundary fallback={failed}>
               <Suspense fallback={<p role="status">{m('modules.recordBlocks.loading')}</p>}>
-                <Block doctype={doctype} name={name} />
+                <Block doctype={doctype} name={name} api={api} />
               </Suspense>
             </BlockBoundary>
           </section>
