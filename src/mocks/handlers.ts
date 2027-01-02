@@ -26,6 +26,7 @@ import {
   mockModuleSidebars,
   resetAppModulesState,
 } from './app-modules';
+import { purchasingHandlers } from './purchasing';
 import { supportShareHandlers } from './support-share';
 import { dataTransferHandlers, resetDataTransferState } from './data-transfer';
 import { pressBillingHandlers, resetPressBillingState } from './press-billing';
@@ -889,6 +890,11 @@ export const handlers = [
     readable: () => mockState.readableDocTypes,
   }),
   ...appModulesHandlers({ guard, message, apiError, roles: () => mockState.roles }),
+  ...purchasingHandlers({
+    readable: () => mockState.readableDocTypes,
+    signedIn: () => mockState.signedIn,
+    listRows,
+  }),
   // CW-P83 pending approvals, apply_workflow and add_comment (`./approvals.ts`).
   ...approvalsHandlers({ guard, message, apiError }),
   // CW-P92 Insights dashboard read endpoints (`./insights.ts`).

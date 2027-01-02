@@ -276,6 +276,11 @@ export const moduleMessages = {
   'modules.proposal.runFailed': 'Sunucu işlemi başlattı. İşlem tamamlanamadı.',
   'modules.proposal.success': 'Sunucu işlemin tamamlandığını doğruladı.',
   'modules.proposal.unknown': 'İşlem sonucu bilinmiyor. Kaydı kontrol edin.',
+  'modules.buying.invoice': 'Alış faturaları',
+  'modules.buying.order': 'Satın alma siparişleri',
+  'modules.buying.rfq': 'Teklif istekleri',
+  'modules.buying.section': 'Satın alma',
+  'modules.buying.supplier': 'Tedarikçiler',
   'modules.recordBlocks.customization.body':
     'Bu çalışma alanının menüsünü ve alanlarını özelleştirme sayfasında değiştirebilirsiniz.',
   'modules.recordBlocks.customization.open': 'Özelleştirme sayfasını açın',

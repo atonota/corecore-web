@@ -11,6 +11,8 @@ import { resetApprovalsState } from './approvals';
 import { PANEL_ROLE_PROFILES, SAMPLE_PRODUCTS } from './fixtures';
 import { type LogoutOutcome, mockState } from './handlers';
 import { resetIdentityState } from './identity';
+import { PURCHASING_DOCTYPES } from '@/modules/purchasing';
+
 import { pressBillingState } from './press-billing';
 import { SESSION_OPERATOR_ROLE } from './press-ops';
 import { pressPlansState } from './press-plans';
@@ -83,6 +85,10 @@ const SCENARIOS: Record<string, () => void> = {
   'rol-operator': () => {
     mockState.roles = ['Website User', SESSION_OPERATOR_ROLE];
     mockState.readableDocTypes = new Set();
+  },
+  /** Purchasing types are readable and hold sample rows (CW-P58, `./purchasing.ts`). */
+  'satin-alma': () => {
+    mockState.readableDocTypes = new Set([...mockState.readableDocTypes, ...PURCHASING_DOCTYPES]);
   },
   /** The first help request gets a server error (500). Later requests get a response. */
   'yardim-ilk-istek-hatasi': () => {

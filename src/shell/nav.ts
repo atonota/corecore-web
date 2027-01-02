@@ -16,6 +16,7 @@ import {
   localeBundle,
   translate,
   type AppLanguage,
+  type MessageKey,
   type TenantTerms,
 } from '@/app/locale';
 
@@ -23,6 +24,10 @@ import {
   BILLING_ACCESS,
   moduleRegistrations,
   OPERATOR_ACCESS,
+  PURCHASING_DOCTYPES,
+  PURCHASING_MODULE,
+  PURCHASING_SECTION_LABEL,
+  purchasingDocuments,
   RESELLER_LINK_DOCTYPE,
 } from '@/modules';
 
@@ -49,7 +54,10 @@ const moduleRules = new Map(
  * The billing permission is not a DocType either. Press gives it (`loadBillingAccess`, CW-P34).
  */
 export const requiredDocTypes: readonly string[] = [
-  ...new Set(moduleRegistrations.flatMap((m) => [...(m.requires ?? []), ...(m.excludes ?? [])])),
+  ...new Set([
+    ...moduleRegistrations.flatMap((m) => [...(m.requires ?? []), ...(m.excludes ?? [])]),
+    ...PURCHASING_DOCTYPES,
+  ]),
 ].filter(
   (doctype) =>
     doctype !== RESELLER_LINK_DOCTYPE && doctype !== BILLING_ACCESS && doctype !== OPERATOR_ACCESS,
@@ -129,6 +137,28 @@ export function navFromSidebars(sidebars: readonly ShellSidebar[]): NavGroup[] {
   }));
 }
 
+/** Purchasing documents (CW-P58). Each link opens the shared list of its type. */
+const purchasingNav: NavGroup = {
+  kind: 'group',
+  id: 'purchasing',
+  // `localizeNav` reads the catalogue. Translating here would load a catalogue at start.
+  label: PURCHASING_SECTION_LABEL,
+  labelKey: PURCHASING_SECTION_LABEL,
+  icon: Rows,
+  children: purchasingDocuments.map(([doctype, labelKey]) => ({
+    kind: 'link',
+    id: doctype,
+    label: labelKey,
+    labelKey,
+    to: routes.collection(PURCHASING_MODULE, doctype),
+    icon: FileText,
+    requires: [doctype],
+  })),
+};
+
+// A menu link needs one type. Example: `requires: ['Purchase Order']`.
+const isPurchasing = (leaf: NavLeaf) => PURCHASING_DOCTYPES.includes(leaf.requires?.[0] ?? '');
+
 const panelPaths = new Set(routeRegistry.map((r) => r.path));
 
 /**
@@ -152,17 +182,24 @@ export function navFromModuleScreens(screens: readonly ModuleScreen[]): NavLeaf[
   });
 }
 
-/** Live menu: route links, module screens and server groups. All pass through the permission filter. */
+/**
+ * Live menu: route links, module screens, purchasing documents and server groups. All pass through the permission filter.
+ * A purchasing type in a server group appears once, in the purchasing group.
+ */
 export function buildShellNav(
   groups: readonly NavGroup[],
   readable: ReadonlySet<string>,
   screens: readonly NavLeaf[] = [],
 ): NavEntry[] {
-  return permittedNav([...routeNav, ...screens, ...groups], readable);
+  const server = groups.map((g) => ({
+    ...g,
+    children: g.children.filter((l) => !isPurchasing(l)),
+  }));
+  return permittedNav([...routeNav, ...screens, purchasingNav, ...server], readable);
 }
 
 export interface NavigationSection {
-  id: 'review' | 'products' | 'management';
+  id: 'review' | 'purchasing' | 'products' | 'management';
   label: string;
   children: NavLeaf[];
 }
@@ -180,27 +217,30 @@ function navGlossary(language: AppLanguage, intl: string): ReadonlyMap<string, s
     : new Map();
 }
 
+/** A catalogue text in this language. `translate` applies the active tenant terms; other terms are applied once here. */
+function catalogLabel(
+  key: MessageKey,
+  language: AppLanguage,
+  terms: TenantTerms | null | undefined,
+): string {
+  const text = translate(language, key);
+  const intl = localeBundle(language).intl;
+  return terms && terms !== getActiveTenantTerms()
+    ? applyTenantTerms(text, { terms, intl, context: 'shell', sourceText: translate('en', key) })
+    : text;
+}
+
 /** The label of a link in this language, with active tenant terminology applied. */
 export function localizeLeaf(
   leaf: NavLeaf,
   language: AppLanguage,
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavLeaf {
-  const intl = localeBundle(language).intl;
   if (leaf.labelKey) {
-    // `translate` already applies the active tenant terms. Other terms are applied here, once.
-    const text = translate(language, leaf.labelKey);
-    const label =
-      terms && terms !== getActiveTenantTerms()
-        ? applyTenantTerms(text, {
-            terms,
-            intl,
-            context: 'shell',
-            sourceText: translate('en', leaf.labelKey),
-          })
-        : text;
+    const label = catalogLabel(leaf.labelKey, language, terms);
     return label !== leaf.label ? { ...leaf, label } : leaf;
   }
+  const intl = localeBundle(language).intl;
   const baseLabel = leaf.labels?.[language] ?? leaf.label;
   const label = applyTenantTerms(baseLabel, {
     terms,
@@ -222,12 +262,9 @@ export function localizeNav(
   const glossary = navGlossary(language, intl);
   return entries.map((entry) => {
     if (entry.kind === 'link') return localizeLeaf(entry, language, terms);
-    const groupLabel = applyTenantTerms(entry.label, {
-      terms,
-      intl,
-      context: 'shell',
-      glossary,
-    });
+    const groupLabel = entry.labelKey
+      ? catalogLabel(entry.labelKey, language, terms)
+      : applyTenantTerms(entry.label, { terms, intl, context: 'shell', glossary });
     return {
       ...entry,
       label: groupLabel,
@@ -290,19 +327,13 @@ export function groupNavigation(
   language: AppLanguage = 'tr',
   terms: TenantTerms | null | undefined = getActiveTenantTerms(),
 ): NavigationSection[] {
-  const intl = localeBundle(language).intl;
-  // `translate` already applies the active tenant terms. Other terms are applied here, once.
-  const sectionLabel = (key: 'shell.workspace.review' | 'shell.workspace.management') => {
-    const text = translate(language, key);
-    return terms && terms !== getActiveTenantTerms()
-      ? applyTenantTerms(text, { terms, intl, context: 'shell', sourceText: translate('en', key) })
-      : text;
-  };
+  const sectionLabel = (key: MessageKey) => catalogLabel(key, language, terms);
   const leaves = localizeNav(entries, language, terms).flatMap((entry) =>
     entry.kind === 'link' ? [entry] : entry.children,
   );
   const sections: NavigationSection[] = [
     { id: 'review', label: sectionLabel('shell.workspace.review'), children: [] },
+    { id: 'purchasing', label: sectionLabel(PURCHASING_SECTION_LABEL), children: [] },
     { id: 'management', label: sectionLabel('shell.workspace.management'), children: [] },
   ];
   const seen = new Set<string>();
@@ -311,7 +342,11 @@ export function groupNavigation(
     const path = leaf.to.replace(/\/+$/, '') || '/';
     if (seen.has(path)) continue;
     seen.add(path);
-    const sectionId = reviewPaths.has(path) ? 'review' : 'management';
+    const sectionId = reviewPaths.has(path)
+      ? 'review'
+      : isPurchasing(leaf)
+        ? 'purchasing'
+        : 'management';
     sections.find((section) => section.id === sectionId)?.children.push(leaf);
   }
   return sections.filter((section) => section.children.length > 0);

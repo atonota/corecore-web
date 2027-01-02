@@ -280,6 +280,11 @@ export const moduleMessages = {
   'modules.proposal.runFailed': 'The server started the operation. It did not finish.',
   'modules.proposal.success': 'The server confirmed the operation.',
   'modules.proposal.unknown': 'The outcome is unknown. Check the record.',
+  'modules.buying.invoice': 'Purchase invoices',
+  'modules.buying.order': 'Purchase orders',
+  'modules.buying.rfq': 'Requests for quotation',
+  'modules.buying.section': 'Purchasing',
+  'modules.buying.supplier': 'Suppliers',
   'modules.recordBlocks.customization.body':
     "You can change this workspace's menu and fields on the customisation page.",
   'modules.recordBlocks.customization.open': 'Open the customisation page',
