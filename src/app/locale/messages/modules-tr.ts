@@ -279,6 +279,13 @@ export const moduleMessages = {
   'modules.buying.invoice': 'Alış faturaları',
   'modules.buying.order': 'Satın alma siparişleri',
   'modules.buying.rfq': 'Teklif istekleri',
+  'modules.buying.rfqPreview.failed': 'İstek gönderilmedi. Yeniden deneyin.',
+  'modules.buying.rfqPreview.items': 'Kalemler',
+  'modules.buying.rfqPreview.keep': 'Taslak kalsın',
+  'modules.buying.rfqPreview.open': 'Önizle ve gönder',
+  'modules.buying.rfqPreview.recipients': 'Alıcılar',
+  'modules.buying.rfqPreview.sent': 'Tedarikçilere gönderildi.',
+  'modules.buying.rfqPreview.title': 'Teklif isteğini gönder',
   'modules.buying.section': 'Satın alma',
   'modules.buying.supplier': 'Tedarikçiler',
   'modules.recordBlocks.customization.body':

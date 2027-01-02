@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 
+import type { ApiClient } from '@/api';
 import type { MessageKey } from '@/app/locale';
 
 /**
@@ -20,6 +21,8 @@ export interface RecordBlockRegistration {
 export interface RecordBlockProps {
   doctype: string;
   name: string;
+  /** The record screen's client. A block that reads or writes uses only this. */
+  api?: Pick<ApiClient, 'requestDocument'> | undefined;
 }
 
 /** Permitted blocks of a record type, each id once. Without shell access only open blocks pass. */
@@ -46,5 +49,14 @@ export const recordBlockRegistrations: readonly RecordBlockRegistration[] = [
     label: 'modules.recordBlocks.customization.title',
     requires: ['Custom Field', 'Workspace'],
     load: () => import('./customization/WorkspaceBlock'),
+  },
+  {
+    // CW-P58-A: preview the recipients and items, then send. The `record-block` file name puts the
+    // code in the record screen chunk (`vite.config.ts`). A chunk of its own costs more bytes.
+    id: 'buying.rfqSend',
+    doctype: 'Request for Quotation',
+    label: 'modules.buying.rfqPreview.title',
+    requires: ['Request for Quotation'],
+    load: () => import('./record-block-rfq'),
   },
 ];
