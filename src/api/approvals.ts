@@ -3,8 +3,9 @@
 // Contract: `contracts/openapi/platform_core-approvals.openapi.yaml` (atonota/corecore CC-P410).
 // The server checks every item for the session user. The client only follows `next_cursor`
 // until it is null and does not add to `start`, as the contract asks.
-import type { ApiClient } from './client';
-import { ApiError } from './errors';
+// ApiError comes through the package index like the other module clients. A direct import of
+// './errors' split the shared error code into its own chunk and grew the build (CW-P210).
+import { ApiError, type ApiClient } from './index';
 
 const PATH = '/api/method/platform_core.pending_approvals.list_pending_approvals';
 
