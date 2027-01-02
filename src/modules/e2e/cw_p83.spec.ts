@@ -36,4 +36,45 @@ test.describe('onaylar sayfası (CW-P83)', () => {
     await open(page, 'onay-yok');
     await expect(page.getByText('Onayınızı bekleyen iş yok.')).toBeVisible({ timeout: 20_000 });
   });
+
+  async function act(page: Page, index: number, action: string) {
+    const list = page.getByRole('list', { name: 'Onay bekleyen kayıtları' });
+    await list
+      .getByRole('listitem')
+      .nth(index)
+      .getByRole('button')
+      .first()
+      .click({ timeout: 20_000 });
+    await page.getByRole('dialog').getByRole('button', { name: action }).click();
+    return list;
+  }
+
+  test('CW-P83-A: onaylanan iş listeden çıkar ve sonuç yazar', async ({ page }) => {
+    await open(page);
+    const list = await act(page, 1, 'Onayla');
+    await expect(page.getByText('HR-LAP-2026-00014 onaylandı.')).toBeVisible();
+    await expect(list.getByRole('listitem')).toHaveCount(2);
+    await expect(list.getByText('HR-LAP-2026-00014')).toHaveCount(0);
+  });
+
+  test('CW-P83-B: başkasının onayladığı iş güncel durumla görünür', async ({ page }) => {
+    await open(page);
+    const list = await act(page, 0, 'Onayla');
+    await expect(page.getByText(/HR-EXP-2026-00003 kaydını başka biri işledi/)).toBeVisible();
+    await expect(list.getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByText(/onaylandı/)).toHaveCount(0);
+  });
+
+  test('geri gönderme kısa neden ister; azaltılmış harekette hareket durur', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page);
+    await act(page, 2, 'Geri gönder');
+    const modal = page.getByRole('dialog', { name: 'Geri gönder ACC-PINV-2026-00021' });
+    await modal.getByRole('button', { name: 'Geri gönder' }).click();
+    await expect(modal.getByText('Kısa bir neden yazın.')).toBeVisible();
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    await modal.getByRole('textbox', { name: 'Neden' }).fill('Tarihler eksik.');
+    await modal.getByRole('button', { name: 'Geri gönder' }).click();
+    await expect(page.getByText('ACC-PINV-2026-00021 geri gönderildi.')).toBeVisible();
+  });
 });

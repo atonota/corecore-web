@@ -17,7 +17,10 @@ async function openShell(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(DEMO);
   // The e2e build starts the mock server first. Under a full parallel run this can take a while.
-  await expect(page.locator('.shell-page')).toBeVisible({ timeout: 20_000 });
+  // The Suspense fallback also has `.shell-page`. Wait for the loaded page, not the placeholder.
+  await expect(page.locator('.shell-page:not([aria-busy="true"])')).toBeVisible({
+    timeout: 20_000,
+  });
   await settle(page);
 }
 

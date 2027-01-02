@@ -1,5 +1,5 @@
 import { Checkbox } from 'antd';
-import { useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { useFormat } from '@/app/locale';
 import { useDisplayNames } from '@/shell/display-names';
@@ -25,6 +25,7 @@ export function CardView({
   onSelect,
   recordHref,
   beside = false,
+  sheetActions,
 }: ViewProps & {
   selecting: boolean;
   selected: string[];
@@ -32,6 +33,8 @@ export function CardView({
   recordHref?: ((name: string) => string) | undefined;
   /** Beside an open record the whole item is the record link, and there is no sheet (VIEW-13). */
   beside?: boolean | undefined;
+  /** Actions in the bottom sheet of a row, for example approve and send back (CW-P83). */
+  sheetActions?: ((row: CollectionRow) => ReactNode) | undefined;
 }) {
   const format = useFormat();
   const names = useDisplayNames();
@@ -142,6 +145,7 @@ export function CardView({
           definition={definition}
           row={openRow}
           recordHref={recordHref}
+          actions={sheetActions?.(openRow)}
           onClose={(opened) => {
             const trigger = triggers.current.get(openRow.name);
             setOpenName(undefined);
