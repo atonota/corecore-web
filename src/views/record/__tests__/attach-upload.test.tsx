@@ -96,7 +96,7 @@ describe('Save and Submit wait for a running upload', () => {
       <RecordView doctype="Expense Claim" name={name} adapter={adapter} />
     );
     const { container, rerender } = render(view('EXP-1'));
-    expect(await screen.findByRole('button', { name: 'Onayla' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Kesinleştir' })).toBeEnabled();
     const choose = async () => {
       await selectAttachmentFile(container, new File(['x'], 'a.pdf', { type: 'application/pdf' }));
       await waitFor(() => expect(uploadFile).toHaveBeenCalledOnce());
@@ -147,10 +147,10 @@ describe('Save and Submit wait for a running upload', () => {
     const { finish, showRecord } = await open();
     expect(await waiting()).toBeDisabled();
     showRecord('EXP-2');
-    expect(await screen.findByRole('button', { name: 'Onayla' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Kesinleştir' })).toBeEnabled();
     await act(async () => finish('/files/a.pdf'));
     expect(screen.queryByText('/files/a.pdf')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Onayla' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Kesinleştir' })).toBeEnabled();
   });
 
   it('Discard ends a running upload, and its file does not come back', async () => {
@@ -158,10 +158,10 @@ describe('Save and Submit wait for a running upload', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(/Not/), 'metin');
     await user.click(screen.getByRole('button', { name: 'Vazgeç' }));
-    expect(await screen.findByRole('button', { name: 'Onayla' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Kesinleştir' })).toBeEnabled();
     await act(async () => finish('/files/a.pdf'));
     expect(screen.queryByText('/files/a.pdf')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Onayla' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Kesinleştir' })).toBeEnabled();
   });
 
   it('the server version ends a running upload, and its file does not come back', async () => {
@@ -176,7 +176,7 @@ describe('Save and Submit wait for a running upload', () => {
     await choose();
     expect(await waiting()).toBeDisabled();
     await user.click(load);
-    expect(await screen.findByRole('button', { name: 'Onayla' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Kesinleştir' })).toBeEnabled();
     await act(async () => finish('/files/a.pdf'));
     expect(screen.queryByText('/files/a.pdf')).toBeNull();
   });

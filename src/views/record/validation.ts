@@ -4,7 +4,7 @@ import { needsCountryCode, toE164Phone, type PhoneFormatOptions } from '@/app/lo
 
 import { indexBaseRows } from './childBase';
 import { evaluateFieldState, isDocumentTruthy } from './conditions';
-import { isLayoutBreakFieldType, isOptionalPersonSurname } from './layout';
+import { buildFormLayout, isLayoutBreakFieldType, isOptionalPersonSurname } from './layout';
 import { formatRecordMessage } from './messages';
 import { UnreadNumber } from '@/app/locale/unread-number';
 import { deriveSelectChoices } from './selectChoices';
@@ -57,6 +57,22 @@ function holdsUnread(value: unknown): boolean {
   return value instanceof UnreadNumber;
 }
 
+function visibleFields(
+  fields: readonly DocField[],
+  doc: Readonly<Record<string, unknown>>,
+  parent?: Readonly<Record<string, unknown>>,
+) {
+  const layout = buildFormLayout(fields, {
+    doc,
+    parent,
+    isPhoneViewport: false,
+    defaultTabLabel: '',
+  });
+  return layout.tabs.flatMap((tab) =>
+    tab.sections.flatMap((section) => section.columns.flatMap((column) => column.fields)),
+  );
+}
+
 export function computeDirtyFields(
   fields: readonly DocField[],
   baseRecord: Readonly<Record<string, unknown>>,
@@ -66,6 +82,7 @@ export function computeDirtyFields(
   const isExistingRecord =
     typeof baseRecord['name'] === 'string' && baseRecord['name'].trim().length > 0;
 
+  const shown = new Set(visibleFields(fields, draftValues));
   for (const field of fields) {
     if (NON_DATA_FIELDTYPES.has(field.fieldtype)) {
       continue;
@@ -79,7 +96,7 @@ export function computeDirtyFields(
     const baseVal = baseRecord[field.fieldname];
     const draftVal = draftValues[field.fieldname];
     // Unclear text in a locked field is still the user's change: it stops the save.
-    if (evaluated.readOnly && !holdsUnread(draftVal)) {
+    if ((!shown.has(field) || evaluated.readOnly) && !holdsUnread(draftVal)) {
       continue;
     }
     if (!areValuesEqualForField(field, baseVal, draftVal)) {
@@ -177,22 +194,53 @@ function contactProblem(
   return undefined;
 }
 
-/** Writes every e-mail value of the payload and its table rows in normalized form (CC-P278). */
+/** Only send fields that still belong to the permitted layout. Preserve child row identity. */
 export function normalizeEmailFields(
   meta: DocTypeMeta,
   data: Record<string, unknown>,
   fields: readonly DocField[] = meta.schema.fields,
+  parent?: Record<string, unknown>,
 ): Record<string, unknown> {
-  const out = { ...data };
-  for (const field of fields) {
-    const value = out[field.fieldname];
-    const child = field.fieldtype === 'Table' && meta.child_tables[field.options ?? ''];
+  const out: Record<string, unknown> = {};
+  if (parent) {
+    for (const key of [
+      'name',
+      'idx',
+      'doctype',
+      'parent',
+      'parenttype',
+      'parentfield',
+      'docstatus',
+    ]) {
+      if (Object.hasOwn(data, key)) out[key] = data[key];
+    }
+  }
+  // An update only includes dirty values. The full document already decided visibility
+  // in computeDirtyFields, so an unchanged controller missing from the patch is not false.
+  const available = fields.map((field) => {
+    const condition = field.depends_on;
+    const source = condition?.scope === 'parent' ? parent : data;
+    return condition &&
+      source &&
+      source === (parent ?? data) &&
+      !Object.hasOwn(source, condition.field) &&
+      meta.schema.fields.some((candidate) => candidate.fieldname === condition.field)
+      ? { ...field, depends_on: undefined }
+      : field;
+  });
+  for (const field of visibleFields(available, data, parent)) {
+    if (!Object.hasOwn(data, field.fieldname)) continue;
+    const value = data[field.fieldname];
+    out[field.fieldname] = value;
+    const child =
+      (field.fieldtype === 'Table' || field.fieldtype === 'Table MultiSelect') &&
+      meta.child_tables[field.options ?? ''];
     if (typeof value === 'string' && isEmailDocField(field)) {
       out[field.fieldname] = normalizeEmailInput(value);
     } else if (child && Array.isArray(value)) {
       out[field.fieldname] = value.map((row: unknown) =>
         row && typeof row === 'object'
-          ? normalizeEmailFields(meta, row as Record<string, unknown>, child.fields)
+          ? normalizeEmailFields(meta, row as Record<string, unknown>, child.fields, data)
           : row,
       );
     }
@@ -239,8 +287,8 @@ export function validateRecordDraft(
 ): Record<string, string> {
   const errors: Record<string, string> = {};
 
-  for (const field of meta.schema.fields) {
-    if (isLayoutBreakFieldType(field.fieldtype) || NON_DATA_FIELDTYPES.has(field.fieldtype)) {
+  for (const field of visibleFields(meta.schema.fields, draftValues)) {
+    if (NON_DATA_FIELDTYPES.has(field.fieldtype)) {
       continue;
     }
 

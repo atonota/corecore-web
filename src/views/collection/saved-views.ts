@@ -52,3 +52,25 @@ export async function loadSavedViews(
   if (!response.ok) throw response.error;
   return parseSavedViews(response.body, response.status);
 }
+
+export const SAVE_SAVED_VIEW_PATH = '/api/method/platform_core.api.list_view.save_saved_view';
+
+/** A view to create: the name the user typed and the list query it keeps. */
+export type SavedViewInput = Pick<SavedView, 'label' | 'query'>;
+
+/** Reads the full list returned by the single create request. */
+export async function saveSavedView(
+  api: Pick<ApiClient, 'requestDocument'>,
+  doctype: string,
+  view: SavedViewInput,
+  signal: AbortSignal,
+): Promise<SavedView[]> {
+  const response = await api.requestDocument({
+    method: 'POST',
+    path: SAVE_SAVED_VIEW_PATH,
+    body: { doctype, view: { label: view.label.trim(), query: view.query } },
+    signal,
+  });
+  if (!response.ok) throw response.error;
+  return parseSavedViews(response.body, response.status);
+}

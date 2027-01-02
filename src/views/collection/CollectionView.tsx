@@ -28,6 +28,7 @@ import { BulkActions } from './BulkActions';
 import { fieldLabel, useCollectionText } from './messages';
 import { CardView } from './CardView';
 import { recordChanges } from './closedRecord';
+import { SaveViewForm } from './SaveViewForm';
 import { CollectionState } from './CollectionState';
 import { TableView } from './TableView';
 import {
@@ -66,6 +67,7 @@ const heavyViews = {
   report: lazy(() => import('./views/ReportView')),
   gantt: lazy(() => import('./views/GanttView')),
   timesheet: lazy(() => import('./views/TimesheetView')),
+  calendar: lazy(() => import('./views/CalendarView')),
 };
 /** Message shown when a view bundle cannot load. A class component cannot use hooks, so this is separate. */
 function ViewFailed() {
@@ -157,6 +159,9 @@ export interface CollectionViewProps {
    * On `error` the list opens without the named view and says so.
    */
   savedViewsStatus?: 'loading' | 'ready' | 'error' | undefined;
+  /** Returns all views after creating one under the given name. */
+  onSaveView?:
+    ((view: Pick<SavedView, 'label' | 'query'>) => Promise<readonly SavedView[]>) | undefined;
   /**
    * Table row height: `sm` 36, `md` 42, `lg` 48 px. Default is `md`.
    * On a touch screen (`any-pointer: coarse`) the row is at least `lg`.
@@ -180,6 +185,7 @@ export function CollectionView({
   workspace = '',
   savedViews: givenSavedViews,
   savedViewsStatus = 'ready',
+  onSaveView,
   rowHeight = 'md',
   onScreenState,
 }: CollectionViewProps) {
@@ -225,6 +231,8 @@ export function CollectionView({
     () =>
       collectionViewOptions.filter(({ value }) => {
         if (value === 'table') return true;
+        // A type without a start field has no calendar.
+        if (value === 'calendar' && !definition.startField) return false;
         const declaredViews = definition.views;
         if (!declaredViews) return enableExperimentalCollectionViews;
         if (isSchemaViewList(declaredViews)) {
@@ -233,7 +241,7 @@ export function CollectionView({
         const view = declaredViews[value as ViewType];
         return view?.providerAvailable === true && view.allowed === true;
       }),
-    [definition.views, enableExperimentalCollectionViews],
+    [definition.startField, definition.views, enableExperimentalCollectionViews],
   );
   const viewOpen = viewOptions.some(({ value }) => value === requestedQuery.view);
   const query = useMemo(
@@ -382,6 +390,22 @@ export function CollectionView({
     const saved = savedViewsStatus === 'loading' ? (savedName ?? '') : query.saved;
     navigate({ ...(custom ? { ...query, saved: '' } : { saved }), page: 1, ...patch });
   }
+  async function saveView(label: string) {
+    if (!onSaveView) return;
+    const { search: s, sort, direction, filter, value } = query;
+    const kept = {
+      ...(s && { search: s }),
+      sort,
+      direction,
+      ...(filter && value && { filter, value }),
+    };
+    const known = new Set(savedViews.map((view) => view.id));
+    const views = await onSaveView({ label, query: kept });
+    // The new view is the one the list did not know. The server may have reset a part of it.
+    const saved = views.find((view) => !known.has(view.id) && view.label === label);
+    if (!saved) throw new Error('Missing saved view');
+    navigate(applySavedView(query, saved));
+  }
   const ime = useImeSearch((value) => update({ search: value }));
   const { pathname } = useLocation();
   // `selected` is a new array on every render. Its content is the dependency.
@@ -473,6 +497,7 @@ export function CollectionView({
               </label>
             ))}
           </fieldset>
+          {onSaveView && savedViewsStatus === 'ready' && <SaveViewForm onSave={saveView} />}
           {savedName && (
             <p role="status" className="collection-saved-status">
               {savedViewMissing &&
@@ -667,6 +692,20 @@ export function CollectionView({
                   />
                 </label>
               ))}
+              {definition.startField &&
+                (['from', 'to'] as const).map((key) => (
+                  <label key={key}>
+                    <span>{text(`collection.range.${key}`)}</span>
+                    <Input
+                      type="date"
+                      aria-label={text(`collection.range.${key}`)}
+                      value={query[key] ?? ''}
+                      onChange={(event) => {
+                        update({ [key]: event.target.value });
+                      }}
+                    />
+                  </label>
+                ))}
             </div>
           </div>
         </div>

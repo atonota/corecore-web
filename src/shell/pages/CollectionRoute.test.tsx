@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -111,6 +111,66 @@ describe('CollectionRoute', () => {
     });
     expect(await screen.findByText('ORNEK-0001')).toBeInTheDocument();
     expect(screen.getAllByRole('radio').map((r) => r.getAttribute('value'))).toEqual(['tumu']);
+  });
+
+  describe('naming and saving a view (CW-P168)', () => {
+    const open = (
+      saveSavedView: NonNullable<NonNullable<ShellViewData['collection']>['saveSavedView']>,
+    ) =>
+      mount(
+        {
+          collection: {
+            loadDefinition: () => Promise.resolve(sampleDefinition),
+            loadSavedViews: () => Promise.resolve([]),
+            saveSavedView,
+            source: sampleSource,
+          },
+        },
+        `/satis/teklif?filter=status&value=${encodeURIComponent('Açık')}&sort=title`,
+      );
+    const save = async (name: string) => {
+      const add = await screen.findByRole('button', { name: /Görünüm olarak ekle/ });
+      // The record form beside the list has its own "Kaydet". The list action must not share it.
+      expect(screen.queryByRole('button', { name: /kaydet/i })).not.toBeInTheDocument();
+      fireEvent.click(add);
+      fireEvent.change(screen.getByRole('textbox', { name: 'Görünüm adı' }), {
+        target: { value: name },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /^Kaydet/ }));
+    };
+
+    it('saves the current filter and sort under the name and opens the view from the answer', async () => {
+      const saveSavedView = vi.fn(() =>
+        Promise.resolve([{ id: 'v9', label: 'Açıklar', query: { sort: 'title' } }]),
+      );
+      open(saveSavedView);
+      expect(await screen.findByText('Durum: Açık')).toBeInTheDocument();
+      await save(' Açıklar ');
+      await waitFor(() => expect(screen.getByRole('radio', { name: 'Açıklar' })).toBeChecked());
+      expect(saveSavedView).toHaveBeenCalledTimes(1);
+      expect(saveSavedView).toHaveBeenCalledWith(
+        sampleDefinition.doctype,
+        {
+          label: 'Açıklar',
+          query: { sort: 'title', direction: 'asc', filter: 'status', value: 'Açık' },
+        },
+        expect.any(AbortSignal),
+      );
+      // The server reset the filter the user may no longer read. The list does not show it.
+      expect(screen.queryByText('Durum: Açık')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Görünüm olarak ekle/ })).toHaveFocus();
+    });
+
+    it.each([
+      ['the save fails', () => Promise.reject(new Error('x'))],
+      ['the answer omits the new view', () => Promise.resolve([])],
+    ] as const)('keeps the name and says so when %s', async (_, write) => {
+      open(write);
+      await save('Açıklar');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Görünüm kaydedilemedi.');
+      expect(screen.getByRole('textbox', { name: 'Görünüm adı' })).toHaveValue('Açıklar');
+      expect(screen.queryByRole('radio', { name: 'Açıklar' })).not.toBeInTheDocument();
+    });
   });
 
   describe('address that only names a saved view (G-70)', () => {

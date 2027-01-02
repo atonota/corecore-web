@@ -5,6 +5,7 @@ import type {
   SavedView,
   ViewType,
 } from './types';
+import { dateValue } from './presentation';
 export const viewTypes: readonly ViewType[] = [
   'table',
   'kanban',
@@ -12,6 +13,7 @@ export const viewTypes: readonly ViewType[] = [
   'report',
   'gantt',
   'timesheet',
+  'calendar',
 ];
 /** The address fields a saved view sets. */
 const viewFields = ['search', 'sort', 'direction', 'filter', 'value'] as const;
@@ -40,8 +42,15 @@ export function readQuery(
   const value = (params.get('value') ?? '').slice(0, 200);
   const validFilter =
     filter && (!filter.choices.length || filter.choices.some((choice) => choice.value === value));
+  const date = (key: 'from' | 'to') => {
+    const value = params.get(key) ?? '';
+    return definition.startField && dateValue(value) !== undefined ? value : '';
+  };
+  // The calendar needs a start field. Without one the list falls back to the table.
+  const known =
+    viewTypes.includes(view as ViewType) && (view !== 'calendar' || definition.startField);
   return {
-    view: viewTypes.includes(view as ViewType) ? (view as ViewType) : 'table',
+    view: known ? (view as ViewType) : 'table',
     page: pageNumber(params.get('page')),
     size: [10, 20, 50].includes(size) ? size : 20,
     search: (params.get('search') ?? '').slice(0, 200),
@@ -50,6 +59,8 @@ export function readQuery(
     filter: validFilter ? filter.fieldname : '',
     value: validFilter ? value : '',
     saved: saved?.id ?? '',
+    from: date('from'),
+    to: date('to'),
   };
 }
 /** A saved view rebuilds search, filter and sort from scratch. Page size and view type stay. */
@@ -88,6 +99,13 @@ export function toListRequest(
       '%' + safe.search.replace(/[\\%_]/g, '\\$&') + '%',
     ]);
   if (safe.filter && safe.value) filters.push([safe.filter, '=', safe.value]);
+  if (definition.startField && safe.from) filters.push([definition.startField, '>=', safe.from]);
+  if (definition.startField && safe.to) {
+    // A Datetime start on the end day is later than midnight. The range covers the whole day.
+    const start = definition.columns.find((field) => field.fieldname === definition.startField);
+    const end = start?.fieldtype === 'Datetime' ? safe.to + ' 23:59:59' : safe.to;
+    filters.push([definition.startField, '<=', end]);
+  }
   return {
     doctype: definition.doctype,
     fields: definition.columns.map((field) => field.fieldname),

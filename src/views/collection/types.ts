@@ -1,4 +1,4 @@
-export type ViewType = 'table' | 'kanban' | 'pivot' | 'report' | 'gantt' | 'timesheet';
+export type ViewType = 'table' | 'kanban' | 'pivot' | 'report' | 'gantt' | 'timesheet' | 'calendar';
 export type Scalar = string | number | boolean | null;
 export interface CollectionRow {
   name: string;
@@ -62,6 +62,9 @@ export interface CollectionQuery {
   value: string;
   /** The id of the selected saved view. If there is no selection, it is an empty string. */
   saved: string;
+  /** Date range on the start field (`YYYY-MM-DD`). `readQuery` always sets it. */
+  from?: string;
+  to?: string;
 }
 /** A saved view selects the list's filter and sort together. */
 export interface SavedView {
@@ -72,7 +75,7 @@ export interface SavedView {
 export interface ListRequest {
   doctype: string;
   fields: string[];
-  filters: [string, '=' | 'like', string][];
+  filters: [string, '=' | 'like' | '>=' | '<=', string][];
   order_by: string;
   limit_start: number;
   limit_page_length: number;

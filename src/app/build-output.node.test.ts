@@ -49,6 +49,7 @@ const LAZY_CHUNKS = [
 ];
 
 let outDir = '';
+const chunkModules = new Map<string, string[]>();
 
 async function buildProduction(): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), 'atonota-uretim-'));
@@ -60,11 +61,17 @@ async function buildProduction(): Promise<string> {
   // Vitest sets NODE_ENV to `test`. A real production build uses `production`.
   process.env.NODE_ENV = 'production';
   try {
-    await build({
+    const result = await build({
       logLevel: 'silent',
       mode: 'production',
       build: { outDir: dir, emptyOutDir: true },
     });
+    for (const output of [result].flat()) {
+      if (!('output' in output)) throw new Error('Expected a production build, not a watcher.');
+      for (const chunk of output.output) {
+        if (chunk.type === 'chunk') chunkModules.set(chunk.fileName, chunk.moduleIds);
+      }
+    }
   } finally {
     if (savedBackend === undefined) delete process.env.VITE_DEV_BACKEND;
     else process.env.VITE_DEV_BACKEND = savedBackend;
@@ -234,6 +241,31 @@ describe('üretim derlemesi (vite build)', () => {
     }
     // Login screen antd modules have their own group (two chunks). See vite.config.ts `antd-initial`.
     expect(initialAssets(outDir).some((p) => /^assets\/antd-initial-/.test(p))).toBe(true);
+  });
+
+  it('loads the form engine only with the pages that use it', () => {
+    const initial = new Set(initialAssets(outDir));
+    const forms = [...chunkModules].filter(([, ids]) =>
+      ids.some((id) => id.endsWith('/rc-field-form/es/useForm.js')),
+    );
+    expect(forms.length).toBeGreaterThan(0);
+    expect(forms.filter(([file]) => initial.has(file))).toEqual([]);
+  });
+
+  it('ships the dialog and message components without unused overlay APIs', () => {
+    const modules = [...chunkModules.values()].flat();
+    const bundled = (path: string) => modules.some((id) => id.endsWith(`/antd/es/${path}`));
+    expect(bundled('message/useMessage.js')).toBe(true);
+    expect(bundled('modal/Modal.js')).toBe(true);
+    expect(bundled('notification/useNotification.js')).toBe(false);
+    expect(bundled('modal/useModal/index.js')).toBe(false);
+    expect(bundled('modal/confirm.js')).toBe(false);
+  });
+
+  it('ships the ordinary table without the unused virtual renderer', () => {
+    const modules = [...chunkModules.values()].flat();
+    expect(modules.some((id) => id.endsWith('/rc-table/es/Table.js'))).toBe(true);
+    expect(modules.filter((id) => id.includes('/rc-table/es/VirtualTable/'))).toEqual([]);
   });
 
   it('initial JS chunks do not import each other in a cycle (AJA-3891)', () => {
