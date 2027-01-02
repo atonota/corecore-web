@@ -72,9 +72,11 @@ jobs:
   # On 1 Ocak 2027 chromium 8/8 needed over 25 minutes and was cancelled on every pull request.
   # The limit is a stopgap. Raise the shard count when a shard passes 25 minutes again.
   # If the shard count changes, check the total test count with `npx playwright test --list`.
+  # The four shortest WebKit shards (own: true) run on the own test machines while four of them are idle.
+  # The server sets B3D_IDLE. Set the repository variable B3D_CI to 0 to send every shard to GitHub again.
   e2e:
     name: Playwright (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.own && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && vars.B3D_IDLE == '1' && 'b3d-ci-v1' || 'ubuntu-latest' }}
     timeout-minutes: 35
     needs: checks
     strategy:
@@ -90,13 +92,13 @@ jobs:
           - { browser: chromium, shard: 7, total: 8 }
           - { browser: chromium, shard: 8, total: 8 }
           - { browser: webkit, shard: 1, total: 8 }
-          - { browser: webkit, shard: 2, total: 8 }
-          - { browser: webkit, shard: 3, total: 8 }
+          - { browser: webkit, shard: 2, total: 8, own: true }
+          - { browser: webkit, shard: 3, total: 8, own: true }
           - { browser: webkit, shard: 4, total: 8 }
-          - { browser: webkit, shard: 5, total: 8 }
+          - { browser: webkit, shard: 5, total: 8, own: true }
           - { browser: webkit, shard: 6, total: 8 }
           - { browser: webkit, shard: 7, total: 8 }
-          - { browser: webkit, shard: 8, total: 8 }
+          - { browser: webkit, shard: 8, total: 8, own: true }
     steps:
       - name: Depoyu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,6 +122,7 @@ jobs:
           npx playwright test
           --grep "${{ matrix.browser == 'chromium' && '^chromium-' || '^(webkit-|iphone-13)' }}"
           --shard=${{ matrix.shard }}/${{ matrix.total }}
+          --workers=${{ runner.environment == 'self-hosted' && 2 || 3 }}
           --reporter=list,blob
       - name: Parça raporunu sakla
         if: ${{ !cancelled() }}
