@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '../../../../tests/setup/playwright-fixtures';
+import { isPhone } from './phone-helpers';
 
 /** A list the mock server knows. The saved views come from the server (G-70). */
 const LIST = `/ornek/${encodeURIComponent('örnek-kayıt')}`;
@@ -37,6 +38,139 @@ test('saved views come from the server and change the list order (320)', async (
   expect(smallest).toBeGreaterThanOrEqual(14);
   const axe = await new AxeBuilder({ page }).include('.collection-saved').analyze();
   expect(axe.violations).toEqual([]);
+});
+
+test('many saved views leave room for records and keep the selection in sight', async ({
+  page,
+  browserName,
+}, testInfo) => {
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    const views = Array.from({ length: 24 }, (_, i) => ({
+      id: 'view-' + (i + 1),
+      label: i === 20 ? 'Uzungörünümadı'.repeat(6).slice(0, 80) : 'Örnek görünüm ' + (i + 1),
+      query: i ? { sort: 'title', direction: 'desc' } : {},
+    }));
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      return url.includes('get_saved_views')
+        ? Promise.resolve(Response.json({ message: { views } }))
+        : send(input, init);
+    };
+  });
+  await page.goto(LIST + '?saved=view-24');
+  const group = page.locator('.collection-saved');
+  const options = group.locator('label');
+  const last = group.getByRole('radio').last();
+  const earlier = group.getByRole('radio', { name: 'Örnek görünüm 22' });
+  await expect(options).toHaveCount(24);
+  await expect(last).toBeChecked();
+  await expect(page.getByText(/^ORNEK-\d{4}$/).first()).toBeVisible();
+  const dir = process.env['AJA_SCREENSHOT_DIR'];
+  if (dir) {
+    await page.screenshot({ path: `${dir}/${testInfo.project.name}.png`, animations: 'disabled' });
+  }
+  if (!isPhone(page)) return;
+  const height = await options.first().evaluate((node) => node.clientHeight);
+  expect(await group.evaluate((node) => node.clientHeight)).toBeLessThanOrEqual(3 * height);
+  await expect(options.last()).toBeInViewport({ ratio: 0.99 });
+  await page.setViewportSize({ width: 540, height: 640 });
+  await expect(options.last()).toBeInViewport({ ratio: 0.99 });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(options.last()).toBeInViewport({ ratio: 0.99 });
+  await group.locator('span').evaluateAll((labels) => {
+    for (const label of labels) label.style.fontSize = '200%';
+  });
+  const text = options.last().locator('span');
+  await expect(text).toHaveCSS('font-size', '32px');
+  const line = await text.evaluate((node) => parseFloat(getComputedStyle(node).lineHeight));
+  expect(line).toBeGreaterThanOrEqual(32);
+  await expect(options.last()).toBeInViewport({ ratio: 0.99 });
+  await last.focus();
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press(tab);
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(earlier).toBeChecked();
+  await expect(earlier).toBeFocused();
+  await expect(options.nth(21)).toBeInViewport({ ratio: 0.99 });
+  await expect(options.nth(21)).not.toHaveCSS('box-shadow', 'none');
+  await page.keyboard.press('ArrowLeft');
+  const long = options.nth(20);
+  await expect(long.locator('input')).toBeFocused();
+  await expect(long).not.toHaveCSS('box-shadow', 'none');
+  const inside = await long.evaluate((node) => {
+    const item = node.getBoundingClientRect();
+    const list = node.parentElement?.getBoundingClientRect();
+    return !!list && item.top >= list.top - 1 && item.bottom <= list.bottom + 1;
+  });
+  expect(inside).toBe(true);
+  // Both pixels of the focus line must clear the fixed phone navigation.
+  await expect
+    .poll(() =>
+      long.evaluate((node) => {
+        const { left, width, bottom } = node.getBoundingClientRect();
+        const barTop = document.querySelector('.shell-bar')?.getBoundingClientRect().top;
+        const aboveBar = barTop !== undefined && bottom < barTop;
+        return (
+          aboveBar &&
+          [0.5, 1.5].every((dy) =>
+            node.contains(document.elementFromPoint(left + width / 2, bottom - dy)),
+          )
+        );
+      }),
+    )
+    .toBe(true);
+  if (dir) {
+    await page.screenshot({ path: `${dir}/focus-${testInfo.project.name}.png` });
+  }
+  await page.keyboard.press('ArrowRight');
+  await expect(earlier).toBeChecked();
+  await page.keyboard.press(tab);
+  await expect(earlier).not.toBeFocused();
+  await options.first().click();
+  await expect(options.first()).toBeInViewport({ ratio: 0.99 });
+  await expect(page).toHaveURL(/saved=view-1(&|$)/);
+  await page.goBack();
+  await expect(earlier).toBeChecked();
+  await expect(options.nth(21)).toBeInViewport({ ratio: 0.99 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('forced colors show the saved view focus even without a selection', async ({
+  page,
+  browserName,
+}, testInfo) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit does not emulate forced colors on macOS.');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto(LIST + '?search=benzersiz');
+  const group = page.locator('.collection-saved');
+  const first = group.getByRole('radio').first();
+  await expect(group.getByRole('radio', { name: 'Başlığa göre tersten' })).toBeVisible();
+  await expect(group.locator(':checked')).toHaveCount(0);
+  await first.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(first).toBeFocused();
+  await expect(first).not.toBeChecked();
+  const label = group.locator('label').first();
+  const dir = process.env['AJA_SCREENSHOT_DIR'];
+  if (dir) {
+    await page.screenshot({ path: `${dir}/forced-${testInfo.project.name}.png` });
+  }
+  await expect(label).toHaveCSS('outline-style', 'solid');
+  await expect(label).toHaveCSS('outline-width', '2px');
+  await expect(label).toHaveCSS('outline-offset', '-2px');
+  await expect(first).toHaveCSS('outline-style', 'none');
+  await expect(label).toBeInViewport({ ratio: 0.99 });
+  const canvasText = await label.evaluate((node) => getComputedStyle(node).color);
+  await expect(label).toHaveCSS('outline-color', canvasText);
+  await page.keyboard.press('Space');
+  await expect(first).toBeChecked();
+  await expect(label).toHaveCSS('outline-offset', '-2px');
 });
 
 test('an 80 letter view name without spaces is shown whole (320)', async ({ page }) => {

@@ -18,7 +18,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { ErrorInfo, ReactNode, RefObject } from 'react';
+import type { ErrorInfo, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useImeSearch } from '@/components/controls/useImeSearch';
 import { scopedKey } from '@/api/request-order';
@@ -98,6 +98,22 @@ class ViewBoundary extends Component<{ children: ReactNode }, { failed: boolean 
     return this.state.failed ? <ViewFailed /> : this.props.children;
   }
 }
+// WebKit's native radio arrows can drop :focus-visible. Move focus before selecting instead.
+function moveSavedFocus(event: KeyboardEvent<HTMLFieldSetElement>) {
+  const { key, target } = event;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (!(target instanceof HTMLInputElement) || !target.matches(':focus-visible')) return;
+  if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) return;
+  const forwardKey = getComputedStyle(target).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+  const step = key === 'ArrowDown' || key === forwardKey ? 1 : -1;
+  const items = Array.from(event.currentTarget.querySelectorAll('input'));
+  const next = items[(items.indexOf(target) + step + items.length) % items.length];
+  if (!next) return;
+  event.preventDefault();
+  next.focus();
+  next.click();
+}
+
 /**
  * Returns `true` if the collection's own width is below the phone breakpoint.
  * The measure looks at the collection box, not the window. When the root font grows, the breakpoint grows too.
@@ -250,6 +266,33 @@ export function CollectionView({
     setDraft({ base: query.search, search: draft.search || query.search });
   const search = draft.base === null || draft.base === query.search ? draft.search : query.search;
   const activeView = waiting ? undefined : activeSavedView(query, savedViews);
+  // Keep the active row in view on links, history changes and reflow.
+  const selectedOption = useRef<HTMLLabelElement>(null);
+  useLayoutEffect(() => {
+    const option = selectedOption.current;
+    const list = option?.parentElement;
+    if (!narrow || !option || !list || savedViews.length < 2) return;
+    const reveal = () => {
+      // A wrapped label can be taller than the usual two rows when text is enlarged.
+      list.style.setProperty('--collection-option-height', option.offsetHeight + 'px');
+      const top = option.offsetTop;
+      const bottom = top + option.offsetHeight;
+      if (top < list.scrollTop) list.scrollTop = top;
+      else if (bottom > list.scrollTop + list.clientHeight)
+        list.scrollTop = bottom - list.clientHeight;
+      // Scroll the whole group above the fixed phone bar without clipping a tall option.
+      if (option.querySelector('html[data-focus-mode="keyboard"] input:focus-visible'))
+        list.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    observer.observe(option);
+    return () => {
+      observer.disconnect();
+      list.style.removeProperty('--collection-option-height');
+    };
+  }, [narrow, activeView, savedViews.length]);
   // The request is rebuilt from its text. A new query object with equal content starts no new request.
   const requestText = JSON.stringify(toListRequest(definition, query));
   const request = useMemo(() => JSON.parse(requestText) as ListRequest, [requestText]);
@@ -464,10 +507,14 @@ export function CollectionView({
           </div>
         </header>
         <div className="collection-viewbar" data-collection-part="views">
-          <fieldset className="collection-saved">
+          <fieldset className="collection-saved" onKeyDown={narrow ? moveSavedFocus : undefined}>
             <legend className="collection-sr-only">{text('collection.savedView.legend')}</legend>
             {savedViews.map((view) => (
-              <label key={view.id} className="collection-saved-option">
+              <label
+                key={view.id}
+                ref={view === activeView ? selectedOption : undefined}
+                className="collection-saved-option"
+              >
                 <input
                   type="radio"
                   name={titleId + '-saved'}

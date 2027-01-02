@@ -93,6 +93,16 @@
   padding: 0;
   border: 0;
 }
+/* Keep two rows and a glimpse of the next one. A single long label can still grow. */
+.collection[data-layout='phone'] .collection-saved:has(label + label) {
+  position: relative;
+  scroll-margin-block-end: var(--collection-gap);
+  max-block-size: max(
+    2 * (var(--collection-hit) + var(--collection-gap)),
+    var(--collection-option-height, var(--collection-hit))
+  );
+  overflow-y: auto;
+}
 .collection-saved-option {
   position: relative;
   display: inline-flex;
@@ -110,6 +120,7 @@
 }
 .collection-saved-option span {
   min-width: 0;
+  line-height: calc(1em + var(--space-xs));
   overflow-wrap: break-word;
 }
 .collection-saved-option input {
@@ -724,9 +735,14 @@ html[data-focus-mode='keyboard'] .collection-saved-option:has(input:focus-visibl
     box-shadow: none;
   }
   html[data-focus-mode='keyboard'] .collection-saved-option input:focus-visible {
-    outline: 2px solid CanvasText;
+    outline: none;
   }
-  html[data-focus-mode='keyboard'] .collection-saved-option:has(input:focus-visible) {
+  /* Match the shared selected-state weight. Keep the visible label's outline inside the scroller. */
+  :root:root:root:root[data-focus-mode='keyboard']
+    .collection
+    .collection-saved-option:has(input:focus-visible) {
+    outline: 2px solid CanvasText;
+    outline-offset: calc(-1 * var(--collection-mark));
     box-shadow: none;
   }
 }
