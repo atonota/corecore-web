@@ -219,6 +219,9 @@ test('says that it waits and opens the buttons when no answer comes', async ({ p
   await expect(dialog.getByText(/^İzin birazdan açılabilir/)).toBeVisible({ timeout: 60_000 });
   await expect(dialog.getByText(/^Yanıt bekliyoruz/)).toHaveCount(0);
   await expect(dialog.getByLabel('Gerekçe')).toHaveValue(REASON);
+  await expect
+    .poll(() => dialog.evaluate((n) => n.getAnimations({ subtree: true }).length))
+    .toBe(0);
   await expectReadable(page, '.atonota-dialog');
   await dialog.getByRole('button', { name: 'Vazgeç' }).click();
   await expect(dialog).toBeHidden();

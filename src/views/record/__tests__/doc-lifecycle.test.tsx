@@ -94,13 +94,13 @@ describe('RecordView document lifecycle buttons (G-71)', () => {
     await user.clear(input);
     await user.type(input, 'Yeni açıklama');
     // A dirty draft must be saved first. Submit is not offered yet.
-    expect(screen.queryByRole('button', { name: 'Onayla' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Kesinleştir' })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Kaydet' }));
     await waitFor(() => expect(adapter.saveRecord).toHaveBeenCalledTimes(1));
 
-    await user.click(await screen.findByRole('button', { name: 'Onayla' }));
-    await confirmDialog(user, 'Kaydı onayla');
+    await user.click(await screen.findByRole('button', { name: 'Kesinleştir' }));
+    await confirmDialog(user, 'Kaydı kesinleştir');
 
     await waitFor(() => expect(adapter.submitRecord).toHaveBeenCalledTimes(1));
     expect(adapter.submitRecord).toHaveBeenCalledWith(
@@ -113,7 +113,7 @@ describe('RecordView document lifecycle buttons (G-71)', () => {
         }),
       }),
     );
-    expect(await screen.findByText('Onaylı')).toBeInTheDocument();
+    expect(await screen.findByText('Kesin')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Kaydet' })).toBeNull();
     expect(screen.getByRole('button', { name: 'İptal et' })).toBeInTheDocument();
   });
@@ -123,7 +123,7 @@ describe('RecordView document lifecycle buttons (G-71)', () => {
     const adapter = createAdapter(DRAFT);
     render(<RecordView doctype="Leave Application" name="HR-LAP-1" adapter={adapter} />);
 
-    await user.click(await screen.findByRole('button', { name: 'Onayla' }));
+    await user.click(await screen.findByRole('button', { name: 'Kesinleştir' }));
     await confirmDialog(user, 'Vazgeç');
     expect(adapter.submitRecord).not.toHaveBeenCalled();
     expect(screen.getByText('Taslak')).toBeInTheDocument();
@@ -181,7 +181,7 @@ describe('RecordView document lifecycle buttons (G-71)', () => {
     const adapter = createAdapter({ ...DRAFT, docstatus: 0 }, undefined, 'absent');
     render(<RecordView doctype="Leave Application" name="HR-LAP-1" adapter={adapter} />);
     await screen.findByDisplayValue('Örnek Kişi');
-    expect(screen.queryByRole('button', { name: 'Onayla' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Kesinleştir' })).toBeNull();
   });
 
   it('shows a server field error under the matching field', async () => {
@@ -255,7 +255,7 @@ const fields = () => document.querySelector('.rv-fields');
 
 /** The three actions: the record they start from, the way to run them and the adapter call. */
 const ACTIONS = [
-  { call: 'submitRecord', docstatus: 0, button: 'Onayla', confirm: 'Kaydı onayla' },
+  { call: 'submitRecord', docstatus: 0, button: 'Kesinleştir', confirm: 'Kaydı kesinleştir' },
   { call: 'cancelRecord', docstatus: 1, button: 'İptal et', confirm: 'Kaydı iptal et' },
   { call: 'saveRecord', docstatus: 2, button: 'Değiştir', confirm: undefined },
 ] as const;
@@ -369,8 +369,8 @@ describe('RecordView after a lifecycle action', () => {
     );
     await user.type(await screen.findByLabelText(/Açıklama/), 'Yeni');
     await user.click(screen.getByRole('button', { name: 'Kaydet' }));
-    await user.click(await screen.findByRole('button', { name: 'Onayla' }));
-    await confirmDialog(user, 'Kaydı onayla');
+    await user.click(await screen.findByRole('button', { name: 'Kesinleştir' }));
+    await confirmDialog(user, 'Kaydı kesinleştir');
     await user.click(await screen.findByRole('button', { name: 'Sunucu sürümünü yükle' }));
     expect(await screen.findByDisplayValue('Sunucudaki metin')).toBeInTheDocument();
     expect(getRecord).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'HR-LAP-1-1' }));
@@ -386,7 +386,7 @@ describe('RecordView after a lifecycle action', () => {
   });
 
   it.each([
-    [ACTIONS[0], 'Kayıt onaylandı.'],
+    [ACTIONS[0], 'Kayıt kesinleşti.'],
     [ACTIONS[1], 'Kayıt iptal edildi.'],
     [ACTIONS[2], 'Yeni taslak oluşturuldu.'],
   ] as const)('$button: success moves the focus to the title and is announced', async (a, text) => {
@@ -427,7 +427,7 @@ describe('RecordView after a lifecycle action', () => {
     });
     expect(input).toHaveValue('Yıllık izin bir iki');
     // The later text is a new draft, so it can be saved next.
-    expect(screen.queryByRole('button', { name: 'Onayla' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Kesinleştir' })).toBeNull();
   });
 
   it('locks the fields while a new record is saved', async () => {

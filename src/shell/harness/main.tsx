@@ -17,6 +17,7 @@ import { createRoot } from 'react-dom/client';
 
 import { createApiClient, createCsrfStore, readApiConfig } from '@/api';
 import { LanguageProvider, localeBundle } from '@/app/locale';
+import { startFocusMode } from '@/engines/focus-mode';
 import { SAMPLE_CSRF_TOKEN } from '@/mocks/fixtures';
 import { startApiMocks } from '@/mocks/start';
 import { createApiSource } from '@/views/collection';
@@ -82,6 +83,8 @@ if (!container) throw new Error('Kök öğe bulunamadı: #root');
 // The shell tests on this page read Turkish text, so the page opens in Turkish. The English shell is
 // covered on the built application by `e2e/shell-language.spec.ts`.
 const HARNESS_LANGUAGE = 'tr';
+// Tab shows the focus line as in the app (`AppProviders`). The harness runs for the page's lifetime.
+startFocusMode();
 // The text is loaded before the first render.
 await preloadBundledCatalogs();
 createRoot(container).render(

@@ -91,21 +91,22 @@ async function expectNoAxeViolations(page: Page) {
 
 test('submit works with the keyboard and fits at 200% text size', async ({ page }, testInfo) => {
   await open(page);
-  await expectFits(page, button(page, 'Onayla'));
+  await expectFits(page, button(page, 'Kesinleştir'));
 
   // Escape closes the dialog without the action, and the focus goes back to the button.
-  await tabTo(page, button(page, 'Onayla'));
+  await tabTo(page, button(page, 'Kesinleştir'));
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
   await expectDialogFocus(page);
   await expectFits(page, page.locator('.atonota-modal'));
+  await expect(dialog.getByText('Kesinleşen kayıt düzenlenemez.')).toBeVisible();
   await testInfo.attach('dialog', { body: await page.screenshot(), contentType: 'image/png' });
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(button(page, 'Onayla')).toBeFocused();
+  await expect(button(page, 'Kesinleştir')).toBeFocused();
 
-  await confirmWithKeyboard(page, 'Onayla', 'Kaydı onayla');
-  await expect(page.getByRole('status').filter({ hasText: 'Kayıt onaylandı.' })).toHaveCount(1);
+  await confirmWithKeyboard(page, 'Kesinleştir', 'Kaydı kesinleştir');
+  await expect(page.getByRole('status').filter({ hasText: 'Kayıt kesinleşti.' })).toHaveCount(1);
   await expectTitleFocus(page);
   await expectFits(page, page.locator('.rv-pill--success'));
   await expectFits(page, button(page, 'İptal et'));
@@ -115,7 +116,7 @@ test('submit works with the keyboard and fits at 200% text size', async ({ page 
 
 test('cancel and amend work with the keyboard and fit at 200% text size', async ({ page }) => {
   await open(page);
-  await confirmWithKeyboard(page, 'Onayla', 'Kaydı onayla');
+  await confirmWithKeyboard(page, 'Kesinleştir', 'Kaydı kesinleştir');
   await expectTitleFocus(page);
 
   await confirmWithKeyboard(page, 'İptal et', 'Kaydı iptal et');
@@ -130,13 +131,13 @@ test('cancel and amend work with the keyboard and fit at 200% text size', async 
     page.getByRole('status').filter({ hasText: 'Yeni taslak oluşturuldu.' }),
   ).toHaveCount(1);
   await expectTitleFocus(page);
-  await expectFits(page, button(page, 'Onayla'));
+  await expectFits(page, button(page, 'Kesinleştir'));
 });
 
 test('the fields are locked while the record is submitted', async ({ page }) => {
   await open(page, '&hold=1');
-  await confirmWithKeyboard(page, 'Onayla', 'Kaydı onayla');
-  const submit = button(page, 'Onayla');
+  await confirmWithKeyboard(page, 'Kesinleştir', 'Kaydı kesinleştir');
+  const submit = button(page, 'Kesinleştir');
   await expect(submit).toHaveClass(/ant-btn-loading/);
   await expect(submit).toBeFocused();
   await expectFits(page, submit);
@@ -153,11 +154,11 @@ test('a refused action keeps the form, and the button has the focus again', asyn
   page,
 }, testInfo) => {
   await open(page, '&result=forbidden');
-  await confirmWithKeyboard(page, 'Onayla', 'Kaydı onayla');
+  await confirmWithKeyboard(page, 'Kesinleştir', 'Kaydı kesinleştir');
   const alert = page.getByRole('alert');
   await expect(alert).toHaveText('Bu işlem için yetkiniz yok.');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(button(page, 'Onayla')).toBeFocused();
+  await expect(button(page, 'Kesinleştir')).toBeFocused();
   await expect(page.locator('.rv-fields')).toBeVisible();
   await expectFits(page, alert);
   await testInfo.attach('refused', { body: await page.screenshot(), contentType: 'image/png' });
@@ -165,7 +166,7 @@ test('a refused action keeps the form, and the button has the focus again', asyn
 
 test('a conflict without a draft has one way on, and it fits', async ({ page }, testInfo) => {
   await open(page, '&result=conflict');
-  await confirmWithKeyboard(page, 'Onayla', 'Kaydı onayla');
+  await confirmWithKeyboard(page, 'Kesinleştir', 'Kaydı kesinleştir');
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('Devam etmek için sunucu sürümünü yükleyin.');
   await expect(alert.getByRole('button')).toHaveCount(1);
@@ -183,7 +184,7 @@ for (const result of ['forbidden', 'conflict']) {
   test(`the ${result} banner comes into view below the sticky header`, async ({ page }) => {
     await open(page, `&result=${result}`);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await confirmWithKeyboard(page, 'Onayla', 'Kaydı onayla');
+    await confirmWithKeyboard(page, 'Kesinleştir', 'Kaydı kesinleştir');
     const alert = page.getByRole('alert');
     await expect(alert).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);

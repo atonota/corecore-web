@@ -153,7 +153,8 @@ export function createModuleClient(
     linkedAccounts: () => import('../api/login-client').then((m) => m.createLoginClient(api)),
     // The record form of the settings pages uses the shared client (G-97).
     consent: api.consent,
-    records: api,
+    // Only the request call: the module must not reach `refreshCsrfToken` (CW-P82).
+    records: { requestDocument: api.requestDocument },
     // The provider client is a separate chunk. It loads only when the page opens (load budget).
     aiProviders: () => import('../api/provider-client').then((m) => m.createProviderClient(api)),
     // The reseller client is a separate chunk. It loads only when the "Customers" page opens.

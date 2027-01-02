@@ -1,6 +1,7 @@
 import { createElement, lazy } from 'react';
 
 import { type ApiClient, ApiError } from '@/api';
+import { createConductorClient } from '@/api/conductor-client';
 import type {
   RecordAddress,
   ShellAccount,
@@ -163,6 +164,9 @@ export function createShellViewData(
     | 'getFieldHelp'
     | 'getComponentHelp'
     | 'reportTranslation'
+    | 'getProposal'
+    | 'approveProposal'
+    | 'rejectProposal'
   >,
   /** Origin of the tenant site. It scopes the shared schema cache (G-63). */
   tenant?: string,
@@ -195,6 +199,8 @@ export function createShellViewData(
     },
   };
   return {
+    // Conductor chat (CW-P53). The client is small, so it ships with the shell.
+    conductor: createConductorClient(api),
     collection: {
       creation: {
         async allowed(doctype, signal) {
@@ -242,6 +248,10 @@ export function createShellViewData(
       async loadSavedViews(doctype, signal) {
         const module = await loadCollectionSource();
         return module.loadSavedViews(api, doctype, signal);
+      },
+      async saveSavedView(doctype, view, signal) {
+        const module = await loadCollectionSource();
+        return module.saveSavedView(api, doctype, view, signal);
       },
       source,
       title: ({ doctype }) => doctypeFromSlug(doctype),

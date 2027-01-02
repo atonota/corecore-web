@@ -6,6 +6,152 @@
  */
 
 export interface paths {
+  '/platform_core.ai.builder_assistant_api.draft_page': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Drafts a Frappe Builder page for one language from a description (CC-P395).
+     * @description The description goes to the model only through the model gateway, on the route named by the
+     *     `builder_assistant_route` site setting. The model answers with a title and sections. The server
+     *     turns them into Builder blocks of registered elements and escapes every text.
+     *     The page is saved with `published: 0`, so a visitor cannot open it. Every language gets its own
+     *     page with the route `<language>/<slug>`. A human publishes each page with `publish_page`.
+     *     While Bob is closed, or without a route, only this AI step waits. Manual editing in Builder goes on.
+     */
+    post: operations['draftBuilderPage'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.ai.builder_assistant_api.probe_bob': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lets Bob make one small model call and keeps Bob open only if the gateway logged it (CC-P395).
+     * @description Bob is the assistant inside Frappe Builder. It keeps its model settings in Builder.
+     *     The probe sends one fixed text without user data through Bob's own model adapter.
+     *     Then it counts the rows of the gateway usage log (PLT AI Usage Log). Without a new row Bob is closed:
+     *     the request guard refuses Bob's `builder.ai.*` and `builder.plugins.bob.*` methods.
+     *     Bob is closed on a site until a probe passes. System Manager only.
+     */
+    post: operations['probeBuilderAssistant'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.ai.builder_assistant_api.publish_page': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Publishes one language page after a human approves it (CC-P395).
+     * @description Only a human session with write rights on the Builder Page may publish. Builder's own `publish`
+     *     moves the draft blocks live, and visitors can open the page. Other language pages stay drafts.
+     *     Publishing works while Bob is closed.
+     */
+    post: operations['publishBuilderPage'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.ai.writer_assistant_api.apply_draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Saves a Writer draft after the user approves it (CC-P399).
+     * @description The draft is added at the end of the document. The existing text, tables, pictures and formatting stay.
+     *     A collaborative document gets the draft through Suite's own log, as a browser tab of the user would.
+     *     Only a human session may apply a draft. A call made while an agent or the conductor runs is refused.
+     *     A draft is used once and only by the user who asked for it. The server checks the rights again.
+     *     When the record right or the document write right was revoked, the draft is dropped and nothing is saved.
+     *     The draft keeps the document version it was made from: the Suite log head, or `modified` for a
+     *     document without a log. The server checks it under the write lock.
+     *     When the document changed after the draft, the draft is dropped, nothing is saved and 417 is returned.
+     */
+    post: operations['applyWriterDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.ai.writer_assistant_api.draft_document': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Drafts new text for a record-linked Writer document through the model gateway (CC-P399).
+     * @description The request, the record reference and the whole current text go to the model only through the model
+     *     gateway, on the route named by the `writer_assistant_route` site setting. The user needs read rights
+     *     on the linked record and write rights on the document. The model answers with plain paragraphs.
+     *     The server escapes them and keeps the draft for this user. The document does not change until
+     *     `apply_draft`. A document longer than 20000 characters is refused, never cut. Without a route only this AI step waits. The AI tool `writer_draft_document` calls
+     *     the same step, so the conductor can only draft.
+     */
+    post: operations['draftWriterDocument'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.ai.writer_assistant_api.open_document': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Opens a Suite Writer document linked to a Corecore record in the same session (CC-P399).
+     * @description Suite is a separate app on the same site, so the browser keeps its session cookie. The answer has
+     *     no token and starts no second sign-in. The server checks the session user's read right on the
+     *     linked record. A hidden record and a missing document give the same 404 answer.
+     *     This call works without a model route.
+     */
+    get: operations['openWriterDocument'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/platform_core.api.ai.approve_proposal': {
     parameters: {
       query?: never;
@@ -47,6 +193,64 @@ export interface paths {
      *     No blind retry is made on the same target. The human closes the state with `resolve_proposal`.
      */
     post: operations['approveProposal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform_core.api.ai.ask_conductor': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sends one message to the conductor, the single AI assistant of the user (CC-P364).
+     * @description The conductor follows seven steps: understand, plan, select, run, verify, propose and answer.
+     *     A simple question is answered directly, and no specialist is called.
+     *     An unclear request gets exactly one clarifying question with the status `clarification_needed`.
+     *     Otherwise the conductor splits the request into tasks for the specialists of the `ai_tools` registry (CC-P363).
+     *     Read tasks that do not depend on each other run at the same time. A read specialist that fails is tried once more.
+     *     Then its declared fallback specialist runs. Without a fallback the answer names the missing work and the status is `partial`.
+     *     A switched-off specialist is not called. Its task is listed under `missing`.
+     *     A write task only opens a proposal. The user approves it with `approve_proposal`.
+     *     A write whose result is unknown is never tried again. Its task carries the reason `write_result_unknown`.
+     *     The answer is written in the language of the user's message.
+     *     The model is reached only through the model gateway, on the route named by the `ai_conductor_route` site setting.
+     *     Without a route the status is `unavailable`, and no specialist is called.
+     *     Every request runs under a step, time and cost limit (CC-P365). The `ai_conductor_limits` site setting holds them:
+     *     `max_steps` (specialist calls, retries and fallbacks included), `max_seconds` (wall time since the request started)
+     *     and `max_cost` (sum of the `_cost` values the specialists report, also when the reply is refused afterwards). A missing setting or field uses the default 12, 60 and 1.00.
+     *     An invalid setting gives the status `unavailable`, and neither the model nor a specialist is called.
+     *     The limits are checked before every specialist call. When one is reached the work stops and the status is `stopped`.
+     *     No further model call is made. The answer names the reason, lists the finished results and names every task that is left.
+     *     A write that was cut off by the limit is never tried again.
+     *     Every specialist runs as the signed-in user, never as a shared administrator account (CC-P368).
+     *     A record or company the user may not read is reported with the reason `not_found`, exactly like a record that does not exist.
+     *     The answer then names no record, and the task is not handed to a fallback. The response carries no server message about it.
+     *     A specialist that tries to act as another user is stopped with the reason `identity_changed`.
+     *     Every request binds one lowercase SHA-256 conversation digest (`conversation_id`) across the conductor step, every specialist step, every tool or proposal step and every model gateway call (CC-P366).
+     *     When a specialist reports a model call that is not recorded in the model gateway ledger for that conversation and user, the specialist is switched off on the site and the denial is logged with `unrecorded_model_call`.
+     *     It stays off for every later request, until an administrator opens it with `set_specialist_enabled`.
+     *     A report that is only malformed gives `invalid_specialist_output` and closes nothing. An answer from the gateway cache is reported as `{"cached": true}`.
+     *     A read specialist cannot open a write proposal through a tool. That call is refused with `agent_context`.
+     *     If the site has no trace index and the client sends no header, `conversation_id` is a fresh value that no stored record carries.
+     *     Report questions (CC-P376): when an installed app declares answerable reports with the `ai_report_answers` hook,
+     *     the conductor's model first sees only the declared reports (`no_total_row: true`) the user may run (Report role, report right, the access engine's report gate, company access).
+     *     Its structured choice names a report, a period key (`today`, `yesterday`, `this_month`, `last_month`, `this_year`, `last_year`), only the declared filters and `unmet_conditions`.
+     *     The choice has no field for a number, a query or SQL. A choice with any other key or a non-empty `unmet_conditions` list is refused (`no_report`).
+     *     Link filter values and company access are verified before the report runs. The server turns the period into dates, runs the report on the user's own report path,
+     *     selects leaf rows of a declared tree before company narrowing, keeps only the rows of the covered companies and adds up the declared value column itself.
+     *     The answer and the `report` object name the report, the period, the filters and only the covered companies.
+     *     When the report returns no matching rows, the answer says no records were found instead of zero, `report.status` is `no_records` and `report.value` is `null`.
+     *     When no permitted report fits a question that asks for a figure, the answer says so. It carries no number and no report name, and `report.status` is `no_report`.
+     *     A question that does not ask for a figure, or a site without declarations, goes to the conductor unchanged.
+     */
+    post: operations['askConductor'];
     delete?: never;
     options?: never;
     head?: never;
@@ -320,6 +524,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform_core.api.ai.set_specialist_enabled': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Opens or closes one AI specialist on this site.
+     * @description Only the "System Manager" role and a human session can call it. It needs a fresh administrator sign-in.
+     *     The state is kept in the site configuration, so it holds for every later request.
+     *     Opening a specialist also clears the reason it was closed for, for example `unrecorded_model_call`.
+     *     The call is written to the AI Action Log: `target_name` is the specialist, `target_field` is `enabled` or `disabled`.
+     */
+    post: operations['setSpecialistEnabled'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -357,6 +584,108 @@ export interface components {
       /** @constant */
       status: 'approval_required';
     };
+    ConductorAnswer: {
+      /** @description The single answer, or the one clarifying question. Missing work is named at its end. */
+      answer: string;
+      /** @description Limits and usage of this request. Null when the limit setting is invalid. */
+      budget?: {
+        limits: {
+          /** @description Decimal text in the unit of the specialist `max_cost` values. */
+          max_cost: string;
+          max_seconds: number;
+          max_steps: number;
+        };
+        used: {
+          /** @description Sum of the reported specialist costs as decimal text. The cost of a task that ended with `not_found` still counts for the limit but is left out here, because a missing record costs nothing. */
+          cost: string;
+          seconds: number;
+          /** @description Specialist calls that started. */
+          steps: number;
+        };
+      } | null;
+      /** @description Lowercase SHA-256 conversation digest shared by every step and model call of the request. */
+      conversation_id: string;
+      /** @description Language code of the user's message and of the answer, such as tr or en. */
+      language: string;
+      /** @description Tasks that were not completed, with a message in the user's language. */
+      missing: {
+        message: string;
+        reason_code: string | null;
+        specialist: string;
+        task: string;
+      }[];
+      /** @description Write proposals the user must approve. Each item is the preview reply of the write tool. */
+      proposals: Record<string, unknown>[];
+      /**
+       * @description Set only when a report question was handled by the report router (CC-P376). `no_report` carries no other key.
+       *     A report without `no_total_row: true`, a report that writes its own total row, a non-empty `unmet_conditions` list,
+       *     an inaccessible or unknown Link or company filter, a Custom Report, a tree output without declared leaf rows and an unexpected report error give `no_report`.
+       *     An empty report result gives `no_records` with `value: null` instead of zero.
+       *     The router checks `ai_conductor_limits` first. Its time is part of the same request budget.
+       *     `value` is the decimal text the server added up from the report's rows. No model writes it.
+       */
+      report?: {
+        /** @description Only the companies covered by this report run and its filters. Null when the run is not limited by company. An empty scope gives no_report. */
+        companies?: string[] | null;
+        /** @description Currency code of every added row, taken from the value column's options. Null when the column is not Currency or status is no_records. Mixed or unknown currencies give no_report. */
+        currency?: string | null;
+        /** @description Filters the model chose from the report's declared filters. */
+        filters?: Record<string, unknown>;
+        /** @description Name of the source report. */
+        name?: string;
+        period?: {
+          /** Format: date */
+          from_date: string;
+          /** @enum {string} */
+          key: 'today' | 'yesterday' | 'this_month' | 'last_month' | 'this_year' | 'last_year';
+          /** Format: date */
+          to_date: string;
+        };
+        /** @enum {string} */
+        status: 'answered' | 'no_report' | 'no_records';
+        /** @description Decimal total of the value column */
+        value?: string | null;
+        /** @description Report column the server added up. */
+        value_field?: string;
+      };
+      /** @description One entry per planned task. */
+      specialists: {
+        /** @description Number of specialist calls for the task. */
+        attempts: number;
+        /**
+         * @description Instruction pattern ids found in the specialist reply, such as `kayit_silme` or `tool_call` (CC-P367).
+         *     The reply is data. A command or tool call request inside it is never run.
+         */
+        instructions_found?: string[];
+        /** @enum {string|null} */
+        kind?: 'read' | 'write' | null;
+        /** @description Deny reason of the last failure, such as `specialist_disabled`. `instruction_in_reply` means a write was skipped because a reply it depends on, directly or through other tasks, carried a command. `step_limit`, `time_limit` and `cost_limit` mean that the limit stopped the task, its retry or a task it depends on. `dependency_failed` means an earlier task failed for another reason. */
+        reason_code?: string | null;
+        /** @description Specialist the plan chose. */
+        specialist: string;
+        /** @enum {string} */
+        status: 'done' | 'proposed' | 'failed' | 'unknown_result' | 'skipped';
+        task: string;
+        used_fallback: boolean;
+        /** @description Specialist that ran last */
+        used_specialist?: string | null;
+      }[];
+      /** @enum {string} */
+      status: 'answered' | 'partial' | 'clarification_needed' | 'unavailable' | 'stopped';
+      /** @description Steps the conductor ran, in order. */
+      steps: ('understand' | 'plan' | 'select' | 'run' | 'verify' | 'propose' | 'answer')[];
+      /** @description Set when a request limit stopped the work (CC-P365). Otherwise null. */
+      stopped?: {
+        /** @description Tasks that finished or opened a proposal. */
+        done: string[];
+        /** @description Why the work stopped, in the user's language. */
+        message: string;
+        /** @enum {string} */
+        reason_code: 'step_limit' | 'time_limit' | 'cost_limit';
+        /** @description Tasks that were not completed. */
+        remaining: string[];
+      } | null;
+    };
     /**
      * @description Code of the deny reason. It is the same as the `deny_reason` field of the AI Action Log record.
      * @enum {string}
@@ -374,6 +703,7 @@ export interface components {
       | 'protected_role'
       | 'not_found'
       | 'not_human_session'
+      | 'agent_context'
       | 'token_out_of_scope'
       | 'credential_not_accepted'
       | 'session_ended'
@@ -409,7 +739,19 @@ export interface components {
       | 'not_applied'
       | 'not_revertable'
       | 'record_changed'
-      | 'source_not_verified';
+      | 'stale_record'
+      | 'file_not_permitted'
+      | 'source_not_verified'
+      | 'specialist_disabled'
+      | 'specialist_error'
+      | 'specialist_result_unknown'
+      | 'identity_propagation_missing'
+      | 'identity_not_propagated'
+      | 'identity_changed'
+      | 'specialist_timeout'
+      | 'specialist_cost_limit'
+      | 'invalid_specialist_output'
+      | 'unrecorded_model_call';
     JsonRpcRequest: {
       /** @description Not present in a notification. */
       id?: string | number;
@@ -654,6 +996,320 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  draftBuilderPage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description The page the user describes. */
+          description: string;
+          /** @description Language of the page */
+          language: string;
+          /** @description Last part of the page route. */
+          slug: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The draft page. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              language: string;
+              /** @description Name of the Builder Page. */
+              page: string;
+              /** @description Route `<language>/<slug>`. */
+              route: string;
+              /** @enum {string} */
+              status: 'draft';
+            };
+          };
+        };
+      };
+      /** @description The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not a human session, no right to create pages, or Bob is closed on this site. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request or the model answer does not fit the draft schema. No page is written. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  probeBuilderAssistant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The probe result. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              enabled: boolean;
+              /** @description New gateway log rows during the call. */
+              ledger_rows: number;
+              /** @enum {string} */
+              reason: 'gateway_recorded' | 'not_in_gateway_ledger' | 'call_failed';
+            };
+          };
+        };
+      };
+      /** @description The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not a human session or not a System Manager. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  publishBuilderPage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Name of the Builder Page. */
+          page: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The published route. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              route: string;
+            };
+          };
+        };
+      };
+      /** @description The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not a human session, no write right, or the page does not exist. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  applyWriterDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Draft ID from draft_document. */
+          draft: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The draft was saved. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              document: string;
+              /** @enum {string} */
+              status: 'applied';
+            };
+          };
+        };
+      };
+      /** @description Not a human session or no write right on the document. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The draft is unknown, used, expired or belongs to another user, or the record is hidden now. Nothing is saved. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description TimestampMismatchError: the document changed after the draft was made. The draft is dropped and nothing is saved. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  draftWriterDocument: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Name of the Writer document. */
+          document: string;
+          /** @description What the draft should say. */
+          instruction: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The draft. It waits for the user's approval. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              document: string;
+              /** @description Draft ID for apply_draft. It belongs to this user. */
+              draft: string;
+              paragraphs: string[];
+              /** @enum {string} */
+              status: 'draft';
+            };
+          };
+        };
+      };
+      /** @description Not a human session, no write right on the document, no model route on this site, or the model gateway refused the call (PermissionError). */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The document does not exist, has no linked record, or its record is hidden from the user. The answer is the same and shows no title or content. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request or the model answer does not fit the draft schema, the document is longer than 20000 characters, or Suite has not finished its readable copy. Nothing is sent or kept. */
+      417: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  openWriterDocument: {
+    parameters: {
+      query: {
+        /** @description Name of the Writer document. */
+        document: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The document. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description Writer content of the document. */
+              content: string;
+              document: string;
+              /** @description Writer path on the same site, such as /writer/DOC-1. */
+              path: string;
+              record: {
+                doctype: string;
+                name: string;
+              };
+              title: string;
+              /** @description The session user. No new session is made. */
+              user: string;
+            };
+          };
+        };
+      };
+      /** @description The request did not come from a human session. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The document does not exist, has no linked record, or its record is hidden from the user. The answer is the same and shows no title or content. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   approveProposal: {
     parameters: {
       query?: never;
@@ -704,6 +1360,65 @@ export interface operations {
       };
       /** @description The proposal does not exist. */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  askConductor: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Optional client conversation identifier. Its SHA-256 digest links the conductor, specialist, tool, proposal and model cost records for 90 days. Without the header the conductor generates a fresh digest. Raw values are never stored. */
+        'Mcp-Conversation-Id'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description Earlier turns of the conversation. Only the last 10 are used. */
+          history?: {
+            content: string;
+            /** @enum {string} */
+            role: 'user' | 'assistant';
+          }[];
+          /** @description The user's message. */
+          message: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The single answer of the conductor. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: components['schemas']['ConductorAnswer'];
+          };
+        };
+      };
+      /** @description The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request did not come from a human session. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The message or the history is not valid. */
+      417: {
         headers: {
           [name: string]: unknown;
         };
@@ -1200,6 +1915,71 @@ export interface operations {
       };
       /** @description The request did not come from a human session or the proposal belongs to another user. */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  setSpecialistEnabled: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description True opens the specialist, false closes it. */
+          enabled: boolean;
+          /** @description The registered name of the specialist. */
+          specialist: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The registry record of the specialist after the change. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            message: {
+              /** @description False when the specialist stays closed for another reason, for example a missing identity declaration. */
+              active: boolean;
+              /** @description The switch of this site. */
+              enabled: boolean;
+              name: string;
+            };
+          };
+        };
+      };
+      /** @description The session has expired. Frappe denies the request before calling the endpoint. The client asks for a new login. */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request did not come from a human session, the user is not an administrator or the sign-in is too old. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No specialist has this name. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description `enabled` is not true or false. Nothing changed. */
+      417: {
         headers: {
           [name: string]: unknown;
         };

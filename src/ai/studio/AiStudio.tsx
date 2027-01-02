@@ -54,6 +54,12 @@ export type AiStudioProps =
   | { transport?: undefined; source?: undefined }
   | { transport: AgentTransport; source: AgentSource };
 
+/**
+ * Without a transport the studio runs the demo flow. Only tests and the e2e build do that. The page
+ * always passes a transport, so the production build leaves the demo flow out (4 KB gzip, CW-P53).
+ */
+const DEMO_FALLBACK = import.meta.env.MODE !== 'production';
+
 /** Three columns open only when both side panels and a readable middle area fit. */
 const WIDE_QUERY = `(min-width: ${aiStudioLayout.left + aiStudioLayout.right + 600}px)`;
 
@@ -501,8 +507,12 @@ function StudioInner({ transport, source }: { transport: AgentTransport; source:
  * On a narrow screen it becomes one column. The left and right panels move into drawers.
  */
 export function AiStudio({ transport, source }: AiStudioProps) {
-  const resolvedTransport = useMemo(() => transport ?? createFlowDemoTransport(), [transport]);
+  const resolvedTransport = useMemo(
+    () => transport ?? (DEMO_FALLBACK ? createFlowDemoTransport() : undefined),
+    [transport],
+  );
   const resolvedSource = source ?? MOCK_SOURCE;
+  if (!resolvedTransport) return null;
   return (
     <App component={false}>
       <StudioInner transport={resolvedTransport} source={resolvedSource} />
