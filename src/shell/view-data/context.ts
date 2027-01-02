@@ -33,6 +33,12 @@ export interface ShellCollectionData {
    * If absent or the request fails, the list offers only the view of all records.
    */
   loadSavedViews?: (doctype: string, signal: AbortSignal) => Promise<readonly SavedView[]>;
+  /** Saves the current list query under a name (CW-P168). Resolves with every view after the write. */
+  saveSavedView?: (
+    doctype: string,
+    view: Pick<SavedView, 'label' | 'query'>,
+    signal: AbortSignal,
+  ) => Promise<readonly SavedView[]>;
   /**
    * Display name of the type in the URL. Before the definition arrives (loading and error screens) this is the page header.
    * Example: `/satis/teklif` -> `Teklif`. If absent, the header is the generic "Records" title.
