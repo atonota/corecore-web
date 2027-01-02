@@ -38,6 +38,10 @@ class Routing(unittest.TestCase):
     def test_the_own_machine_runs_two_workers(self):
         self.assertIn("--workers=${{ runner.environment == 'self-hosted' && 2 || 3 }}", self.text)
 
+    def test_reports_of_both_kinds_of_machines_can_be_merged(self):
+        """The folders differ. Without the config file Playwright refuses to merge the reports."""
+        self.assertIn("playwright merge-reports --config playwright.config.ts --reporter html ./all-blob-reports", self.text)
+
 
 if __name__ == "__main__":
     unittest.main()
