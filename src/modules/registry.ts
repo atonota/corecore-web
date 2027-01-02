@@ -109,6 +109,15 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./identity/Page'),
   },
   {
+    // The user's Insights dashboards (CW-P92). Editing opens the Insights editor in the same session.
+    // Insights decides which dashboards and rows the user may read (CC-P434).
+    id: 'dashboards',
+    path: '/dashboards',
+    label: { en: 'Dashboards', tr: 'Panolar' },
+    excludes: TENANT_ONLY,
+    load: () => import('./dashboards/Page'),
+  },
+  {
     id: 'site-plan',
     path: '/site-plan',
     label: { en: 'Site and plan', tr: 'Site ve plan' },

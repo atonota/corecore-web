@@ -1,17 +1,14 @@
+import { conductorEnGB } from './conductor-en-GB';
 import { moduleMessages } from './modules-en-GB';
 import { base } from './base-en-GB';
 import { operatorEnGB, type CustomerMessageKey } from './operator-en-GB';
 import type { DemoMessageKey } from './demo-en-GB';
-/**
- * Source catalogue: British English (Decision 44, AJA-1407).
- * Keys are written in English and ASCII. Format: `<area>.<part>.<name>`.
- * An action and a status are separate keys.
- * Example: `x.action.open` button, `x.status.open` status.
- * New text is added here first, then to the other catalogues.
- */
+/** British English source (Decision 44, AJA-1407). Add English ASCII keys here first.
+ * Use separate <area>.<part>.<name> keys for actions and statuses. */
 export const enGB = {
   ...base,
   ...operatorEnGB,
+  ...conductorEnGB,
   'aiStudio.notConnected.body':
     'This panel is not connected to the model gateway yet. So the assistant cannot answer.',
   'aiStudio.notConnected.next': 'When the connection is set up, the chat opens on this page.',
@@ -57,6 +54,14 @@ export const enGB = {
   'collection.filters.listLabel': 'Active filters',
   'collection.filters.none': 'No active filter.',
   'collection.filters.remove': 'Remove',
+  'collection.calendar.intro': 'The agenda covers only the records on this page.',
+  'collection.calendar.invalid':
+    '{count, plural, one {# record has no valid start date.} other {# records have no valid start date.}}',
+  'collection.calendar.label': 'Agenda',
+  'collection.calendar.missingField': 'No start date field is defined for this view.',
+  'collection.range.from': 'Start date',
+  'collection.range.to': 'End date',
+  'collection.viewType.option.calendar': 'Calendar',
   'collection.gantt.caption': 'Start and end dates of the tasks',
   'collection.gantt.intro': 'The timeline covers only the records on this page.',
   'collection.gantt.invalid':
@@ -86,6 +91,11 @@ export const enGB = {
   'collection.report.missingField': 'No grouping field is defined for this report.',
   'collection.report.pageScope': 'The report covers only the records on this page.',
   'collection.row.select': 'Select {name}',
+  'collection.saveView.cancel': 'Cancel',
+  'collection.saveView.failed': 'The view could not be saved.',
+  'collection.saveView.name': 'View name',
+  'collection.saveView.open': 'Add as view',
+  'collection.saveView.submit': 'Save',
   'collection.savedView.all': 'All',
   'collection.savedView.legend': 'Saved view',
   'collection.search.label': 'Search records',
@@ -513,7 +523,7 @@ export const enGB = {
   'record.statusCancelled': 'Cancelled',
   'record.submitAction': 'Submit',
   'record.submitConfirmTitle': 'Submit this record?',
-  'record.submitConfirmBody': 'A submitted record cannot be edited. You can cancel it later.',
+  'record.submitConfirmBody': 'A submitted record cannot be edited.',
   'record.submitConfirmAction': 'Submit record',
   'record.cancelDocAction': 'Cancel record',
   'record.cancelConfirmTitle': 'Cancel this record?',

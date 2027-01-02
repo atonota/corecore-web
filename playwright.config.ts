@@ -34,6 +34,9 @@ export default defineConfig({
   retries: process.env['CI'] ? 1 : 0,
   // The GitHub runner has four CPUs. The default uses half of them, and a part then reaches its time limit.
   ...(process.env['CI'] ? { workers: 3 } : {}),
+  // The first load of a page takes longer than the default 5 seconds on a busy runner, mostly in WebKit.
+  // The checks stay the same. Only the wait before a failure is longer.
+  ...(process.env['CI'] ? { expect: { timeout: 15_000 } } : {}),
   reporter: process.env['CI']
     ? [['list'], ['html', { open: 'never' }], ['./scripts/journey-report.ts']]
     : [['list'], ['./scripts/journey-report.ts']],

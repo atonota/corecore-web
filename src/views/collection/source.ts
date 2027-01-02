@@ -5,7 +5,7 @@
  */
 export { createApiSource, toCollectionError } from './api-source';
 export { createDefinition, parsePage } from './model';
-export { loadSavedViews } from './saved-views';
+export { loadSavedViews, saveSavedView } from './saved-views';
 export { withSchemaViews } from './schema-views';
 export type {
   CollectionDefinition,

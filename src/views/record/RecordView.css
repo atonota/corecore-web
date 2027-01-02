@@ -781,6 +781,18 @@ html:not(:has(.shell)):has(.rv-header),
   padding: var(--rv-space-xl);
 }
 
+/* CW-P161: module blocks below the form use the form's spacing. */
+.rv-module-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rv-space-md);
+  padding: 0 var(--rv-space-sm) var(--rv-space-sm);
+}
+
+.rv-root[data-rv-viewport='wide'] .rv-module-blocks {
+  padding: 0 var(--rv-space-xl) var(--rv-space-xl);
+}
+
 .rv-root[data-rv-viewport='wide'] .rv-section-card {
   padding: var(--rv-space-xl);
 }
