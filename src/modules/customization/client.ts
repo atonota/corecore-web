@@ -11,7 +11,12 @@
  * and has not been synced to this frontend copy yet, so the types are declared here.
  * The server checks permission on every request; rejected requests surface as `ApiError`.
  */
-import type { ApiClient, RequestOptions } from '@/api';
+import {
+  createWorkspaceBlockClient,
+  type ApiClient,
+  type RequestOptions,
+  type WorkspaceBlockClient,
+} from '@/api';
 import {
   createDocumentRecordAdapter,
   type RecordDataAdapter,
@@ -71,6 +76,8 @@ export interface CustomizationClient {
     options: RequestOptions,
   ) => Promise<void>;
   resetWorkspaceLayout: (workspace: string, options: RequestOptions) => Promise<void>;
+  /** Block order of a Workspace through Frappe's own editor API (CW-P185). */
+  blocks?: WorkspaceBlockClient | undefined;
 }
 
 type Api = Pick<ApiClient, 'requestDocument' | 'listDocuments'>;
@@ -198,6 +205,7 @@ function workspaceRow(row: Record<string, unknown>): WorkspaceRow {
 export function createCustomizationClient(api: Api): CustomizationClient {
   return {
     createAdapter: (locale) => createDocumentRecordAdapter({ api, locale }),
+    blocks: createWorkspaceBlockClient(api),
     listDocTypes: async (options) => {
       const all = await listAll(
         api,

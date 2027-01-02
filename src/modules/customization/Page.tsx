@@ -35,6 +35,7 @@ import {
 import { useModule } from '../context';
 import { failureKind, useRead, type FailureKind, type Resource } from '../data';
 import { ModuleFrame, ResourceView, Section } from '../shared';
+import { BlockEditor } from './BlockEditor';
 import type { CustomizationClient, WorkspaceRow } from './client';
 import { useCustomizationCopy, type CustomizationCopy } from './messages';
 import {
@@ -814,6 +815,7 @@ function SideMenu({
               write('menuReset', editing.name, () => client.resetWorkspaceLayout(editing.name, {}))
             }
           />
+          {client.blocks && <BlockEditor client={client.blocks} workspace={editing.name} />}
         </FormPanel>
       )}
       <ResourceView state={read.state} retry={read.refresh}>
