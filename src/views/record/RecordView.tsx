@@ -14,6 +14,7 @@ import { Button, ConfigProvider, Tabs } from 'antd';
 import {
   type CSSProperties,
   type ReactElement,
+  type ReactNode,
   type MutableRefObject,
   type RefObject,
   useCallback,
@@ -262,6 +263,11 @@ export interface RecordViewProps {
    * removed before the call. If omitted, no share state is built.
    */
   onScreenState?: ((state: RecordShareState) => void) | undefined;
+  /**
+   * Module blocks drawn below the form (CW-P161). They sit outside the form's error boundary,
+   * so a failing block never closes the record.
+   */
+  blocks?: ReactNode;
 }
 
 /** The form's part of the shared screen state. `draft` holds only unmasked fields. */
@@ -1890,6 +1896,7 @@ export function RecordView(props: RecordViewProps) {
             />
           </RecordLinkProvider>
         </RecordErrorBoundary>
+        {props.blocks}
       </div>
     </ConfigProvider>
   );

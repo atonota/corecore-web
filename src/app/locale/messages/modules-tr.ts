@@ -260,6 +260,12 @@ export const moduleMessages = {
   'modules.proposal.runFailed': 'Sunucu işlemi başlattı. İşlem tamamlanamadı.',
   'modules.proposal.success': 'Sunucu işlemin tamamlandığını doğruladı.',
   'modules.proposal.unknown': 'İşlem sonucu bilinmiyor. Kaydı kontrol edin.',
+  'modules.recordBlocks.customization.body':
+    'Bu çalışma alanının menüsünü ve alanlarını özelleştirme sayfasında değiştirebilirsiniz.',
+  'modules.recordBlocks.customization.open': 'Özelleştirme sayfasını açın',
+  'modules.recordBlocks.customization.title': 'Özelleştirme',
+  'modules.recordBlocks.failed': 'Bu bölüm şu an yüklenemedi.',
+  'modules.recordBlocks.loading': 'Bölüm yükleniyor…',
   'modules.rule.active': 'Kural etkin',
   'modules.rule.role': 'Rol',
   'modules.rule.roleField': 'Kuralın rolü',

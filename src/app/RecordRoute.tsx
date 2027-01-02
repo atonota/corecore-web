@@ -17,6 +17,8 @@ import {
 
 import type { ApiClient } from '@/api';
 import { type SchemaCache, type SchemaScope, sharedSchemaCache } from '@/api/schema-cache';
+// Module blocks below the form (CW-P161). Each block's own code loads when its record opens.
+import ModuleRecordBlocks from '@/modules/record-blocks';
 import { useDisplayNames } from '@/shell/display-names';
 import { routes } from '@/shell/paths';
 import {
@@ -316,6 +318,7 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       onAmended={openCopy}
       leaveGuard={guarded ? leaveGuard : undefined}
       onScreenState={sharing ? reportShare : undefined}
+      blocks={<ModuleRecordBlocks doctype={pageDoctype} name={recordName} />}
     />
   );
 }
