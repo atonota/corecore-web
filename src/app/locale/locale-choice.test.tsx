@@ -33,10 +33,10 @@ function RequestedTagProbe() {
   return <output aria-label="İstenen etiket">{useRequestedLocaleTag()}</output>;
 }
 
-function GermanProfileButton() {
+function PolishProfileButton() {
   const setLanguage = useSetLanguage();
   return (
-    <button type="button" onClick={() => setLanguage('de-DE', 'tr-CY')}>
+    <button type="button" onClick={() => setLanguage('pl-PL', 'tr-CY')}>
       Açılış verisi
     </button>
   );
@@ -60,16 +60,14 @@ describe('resolveLocale: profil, sonra kiracı, sonra en-GB (AJA-1772)', () => {
     // A bare language code is matched to the offered tag.
     ['tr', '', 'tr-TR'],
     ['en', '', 'en-GB'],
-    ['en-US', '', 'en-GB'],
-    // An unoffered language is skipped.
-    ['fr-FR', 'tr-TR', 'tr-TR'],
-    ['fr-FR', '', 'en-GB'],
-    // German left the list. A saved German choice gives the next valid one.
-    ['de', '', 'en-GB'],
-    ['de-DE', '', 'en-GB'],
-    ['de-DE', 'tr-TR', 'tr-TR'],
-    ['', 'de', 'en-GB'],
-    ['tr', 'de-DE', 'tr-TR'],
+    ['en-US', '', 'en-US'],
+    ['en-NZ', '', 'en-GB'],
+    ['de', '', 'de-DE'],
+    // An unoffered language is skipped. A saved Polish choice gives the next valid one.
+    ['pl-PL', 'tr-TR', 'tr-TR'],
+    ['pl-PL', '', 'en-GB'],
+    ['', 'pl', 'en-GB'],
+    ['tr', 'pl-PL', 'tr-TR'],
   ])('profil %j, kiracı %j ise %s olur', (profile, tenant, expected) => {
     expect(resolveLocale(profile, tenant)).toBe(expected);
   });
@@ -78,8 +76,22 @@ describe('resolveLocale: profil, sonra kiracı, sonra en-GB (AJA-1772)', () => {
 describe('dil seçenekleri kendi dilindeki adıyla görünür', () => {
   it('her seçeneğin adı kendi dilindedir', () => {
     expect(UI_LOCALES.map(({ tag, name }) => [tag, name])).toEqual([
-      ['en-GB', 'English (UK)'],
       ['tr-TR', 'Türkçe'],
+      ['ru-RU', 'Русский'],
+      ['en-GB', 'English (UK)'],
+      ['en-US', 'English (US)'],
+      ['en-CA', 'English (Canada)'],
+      ['fr-CA', 'Français (Canada)'],
+      ['de-CH', 'Deutsch (Schweiz)'],
+      ['fr-CH', 'Français (Suisse)'],
+      ['it-CH', 'Italiano (Svizzera)'],
+      ['sv-SE', 'Svenska'],
+      ['nb-NO', 'Norsk bokmål'],
+      ['fi-FI', 'Suomi'],
+      ['fr-FR', 'Français'],
+      ['de-DE', 'Deutsch'],
+      ['es-ES', 'Español'],
+      ['en-AU', 'English (Australia)'],
     ]);
   });
 });
@@ -106,11 +118,11 @@ describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
     expect(document.documentElement.dir).toBe('ltr');
   });
 
-  it('profil de-DE ise tarayıcı dili kullanılmaz, metin ve biçim en-GB olur', () => {
+  it('profil pl-PL ise tarayıcı dili kullanılmaz, metin ve biçim en-GB olur', () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('tr-TR');
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['tr-TR', 'tr']);
     render(
-      <LanguageProvider initialLanguage="de-DE">
+      <LanguageProvider initialLanguage="pl-PL">
         <LocaleProbe />
         <RequestedTagProbe />
       </LanguageProvider>,
@@ -118,17 +130,17 @@ describe('tarayıcı dili kayıtlı seçimi ezmez', () => {
     expect(screen.getByRole('status', { name: 'Yerel ayar' })).toHaveTextContent('en-GB');
     expect(screen.getByRole('status', { name: 'Gün' })).toHaveTextContent('Friday');
     expect(screen.getByRole('status', { name: 'Sayı' })).toHaveTextContent('1,234.5');
-    // The server is not asked for a German text catalogue.
+    // The server is not asked for a Polish text catalogue.
     expect(screen.getByRole('status', { name: 'İstenen etiket' })).toHaveTextContent('en-GB');
     expect(document.documentElement.lang).toBe('en-GB');
   });
 
-  it('profil de-DE, müşteri ayarı tr-CY ise metin Türkçe olur, bölge etiketi korunur', () => {
+  it('profil pl-PL, müşteri ayarı tr-CY ise metin Türkçe olur, bölge etiketi korunur', () => {
     render(
       <LanguageProvider>
         <LocaleProbe />
         <RequestedTagProbe />
-        <GermanProfileButton />
+        <PolishProfileButton />
       </LanguageProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Açılış verisi' }));

@@ -79,8 +79,9 @@ describe('CW-P22: hedef dillerin biçim paketleri', () => {
     expect(bundle.intl).toBe(intl);
   });
 
-  it('panel yalnız İngilizce ve Türkçe sunar', () => {
-    expect(UI_LOCALES.map(({ tag }) => tag)).toEqual(['en-GB', 'tr-TR']);
+  it('panel 16 hedef pazar dilini sunar, Türkçe ilk sırada (CW-P6)', () => {
+    expect(UI_LOCALES).toHaveLength(16);
+    expect(UI_LOCALES[0]?.tag).toBe('tr-TR');
   });
 });
 
@@ -99,7 +100,7 @@ describe('AppProviders: Ant Design ve Day.js aynı dili kullanır', () => {
 
   it.each([
     ['boşsa', ''],
-    ['desteklenmiyorsa', 'es'],
+    ['desteklenmiyorsa', 'pl'],
   ])('dil %s yedek dil en-GB olur', (_case, raw) => {
     render(
       <AppProviders engines={false} initialLanguage={raw}>

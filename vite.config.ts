@@ -29,6 +29,18 @@ function e2eInputs(): Record<string, string> {
   ]);
 }
 
+/**
+ * A language file of antd, its picker and pagination packages or Day.js. Example: `antd/es/locale/de_DE.js`.
+ * The shared lazy groups leave these files out (CW-P6). So each file stays in the chunk of the tag that
+ * imports it, and only the chosen tag's files download. `en_US` and `common` stay in: antd itself imports them.
+ */
+const LOCALE_FILE =
+  /node_modules\/(?:antd\/es\/(?:[\w-]+\/)?locale|rc-picker\/es\/locale|rc-pagination\/es\/locale|dayjs\/locale)\/(?!en_US\.|common\.)[\w-]+\.js$/;
+
+/** A group test that leaves the language files out. */
+const withoutLocales = (pattern: RegExp) => (id: string) =>
+  pattern.test(id) && !LOCALE_FILE.test(id);
+
 /** Shell tests that use `vi.mock('@ant-design/x')`. See the `projects` comment below. */
 const ANTD_X_MOCK_TESTS = [
   'src/shell/layout/AppShell.test.tsx',
@@ -83,6 +95,9 @@ export default defineConfig(({ mode }) => {
       rolldownOptions: {
         ...(mode === 'e2e' ? { input: e2eInputs() } : {}),
         output: {
+          // A language file's chunk name starts with `locale-` (CW-P6). Day.js `tr` and the `tr` text catalogue differ.
+          chunkFileNames: ({ facadeModuleId }) =>
+            `assets/${facadeModuleId && LOCALE_FILE.test(facadeModuleId) ? 'locale-' : ''}[name]-[hash].js`,
           // Code splitting: libraries are separate chunks; on a version change only that chunk is re-downloaded.
           // Pages and the shell land in their own chunks via lazy `import()` (App.tsx and shell routes).
           codeSplitting: {
@@ -137,12 +152,16 @@ export default defineConfig(({ mode }) => {
                     // the page stays blank. src/app/build-output.node.test.ts checks it.
                     {
                       name: 'lazy-base',
-                      test: /node_modules\/(?:@babel\/runtime|@ant-design\/(?:cssinjs|cssinjs-utils|colors|fast-color|icons|icons-svg|react-slick)|(?:@rc-component\/|rc-)(?!(?:select|picker|table|field-form|form|virtual-list|tree|cascader|tree-select)\/)[\w-]+)\//,
+                      test: withoutLocales(
+                        /node_modules\/(?:@babel\/runtime|@ant-design\/(?:cssinjs|cssinjs-utils|colors|fast-color|icons|icons-svg|react-slick)|(?:@rc-component\/|rc-)(?!(?:select|picker|table|field-form|form|virtual-list|tree|cascader|tree-select)\/)[\w-]+)\//,
+                      ),
                       includeDependenciesRecursively: false,
                     },
                     {
                       name: 'lazy-form-base',
-                      test: /node_modules\/(?:@rc-component\/|rc-)(?:select|picker|table|field-form|form|virtual-list|tree|cascader|tree-select)\//,
+                      test: withoutLocales(
+                        /node_modules\/(?:@rc-component\/|rc-)(?:select|picker|table|field-form|form|virtual-list|tree|cascader|tree-select)\//,
+                      ),
                       includeDependenciesRecursively: false,
                     },
                     {
@@ -151,7 +170,9 @@ export default defineConfig(({ mode }) => {
                     },
                     {
                       name: 'lazy-antd-data',
-                      test: /node_modules\/antd\/es\/(?:upload|table|select|date-picker|time-picker|calendar|color-picker|cascader|tree|tree-select|pagination|transfer|auto-complete|progress|image)\//,
+                      test: withoutLocales(
+                        /node_modules\/antd\/es\/(?:upload|table|select|date-picker|time-picker|calendar|color-picker|cascader|tree|tree-select|pagination|transfer|auto-complete|progress|image)\//,
+                      ),
                     },
                     // Small files that most module pages share. Other `api/` files belong to the first load.
                     // They stay out, or the sign-in page would download this chunk.

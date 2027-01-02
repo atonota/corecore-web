@@ -217,7 +217,7 @@ it('the shell sees the new profile language only after the server saved it', asy
   await waitFor(() => expect(screen.getByLabelText('Profile language')).toHaveTextContent('en'));
 });
 
-it('dil listesi, site Almancayı açık gönderse de Almancayı göstermez', async () => {
+it('site Almancayı açık gönderirse dil listesi Deutsch seçeneğini gösterir (CW-P6)', async () => {
   const platform = session();
   vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
     ...sampleBootstrap,
@@ -228,19 +228,19 @@ it('dil listesi, site Almancayı açık gönderse de Almancayı göstermez', asy
   const selector = '.ant-select-item-option-content span';
   expect(await screen.findByText('English (UK)', { selector })).toBeVisible();
   expect(screen.getByText('Türkçe', { selector })).toBeVisible();
-  expect(screen.queryByText('Deutsch', { selector })).toBeNull();
+  expect(screen.getByText('Deutsch', { selector })).toBeVisible();
 });
 
 it.each([
-  // The server already picked German for the screen. The user's own profile is the next choice.
+  // The server already picked Polish for the screen. The panel does not offer it, so the profile is next.
   ['tr', 'tr-TR', 'Dil'],
   ['de', 'en-GB', 'Language'],
-])('açılış dili de-DE, profil %s ise ekran %s olur', async (language, lang, label) => {
+])('açılış dili pl-PL, profil %s ise ekran %s olur', async (language, lang, label) => {
   const platform = session();
   vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
     ...sampleBootstrap,
     user: { ...sampleBootstrap.user, language },
-    locale: { language_tag: 'de-DE' },
+    locale: { language_tag: 'pl-PL' },
   } as typeof sampleBootstrap);
   const save = vi.spyOn(platform.api, 'requestDocument');
   render(<Root session={platform} engines={false} />);

@@ -62,7 +62,7 @@ describe('useFormat: biçim dil bağlamından gelir', () => {
 
   it.each([
     ['boşsa', ''],
-    ['desteklenmiyorsa', 'es'],
+    ['desteklenmiyorsa', 'pl'],
   ])('dil %s biçim yedek dil en-GB ile yapılır', (_case, raw) => {
     render(
       <AppProviders

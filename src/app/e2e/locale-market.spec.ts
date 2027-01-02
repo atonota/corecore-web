@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
+import { chooseDemoLanguage } from './demo-language';
 
 /**
  * AJA-1770: changing only the language keeps the amount and the draft; the road distance follows the region.
@@ -30,11 +31,8 @@ test.describe('locale market demo', () => {
     const draft = page.getByRole('textbox', { name: /Draft|Taslak/ });
     await draft.fill(DRAFT);
 
-    await page.getByRole('button', { name: 'Türkçe' }).click();
-    await expect(page.getByRole('button', { name: 'Türkçe' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await chooseDemoLanguage(page, 'Türkçe');
+    await expect(page.locator('.ant-select-selection-item')).toHaveText('Türkçe');
     await expect(amount).toContainText('€');
     await expect(amount).toContainText('1.234.567,89');
     await expect(amount).not.toContainText('₺');
@@ -53,7 +51,7 @@ test.describe('locale market demo', () => {
       contentType: 'image/png',
     });
 
-    await page.getByRole('button', { name: 'English' }).click();
+    await chooseDemoLanguage(page, 'English (UK)');
     await expect(amount).toContainText('1,234,567.89');
     await expect(draft).toHaveValue(DRAFT);
   });

@@ -345,8 +345,13 @@ export function parseDocumentDatetime(
 }
 
 /** First day of the week of a locale. Monday is 1. Engines without week data give Monday. */
-function localeFirstDay(intl: string): number {
-  const locale = new Intl.Locale(intl) as Intl.Locale & {
+/** First weekday of the tag, `1` Monday to `7` Sunday. A region replaces the tag's region (CW-P6). */
+function localeFirstDay(intl: string, region?: string | null): number {
+  const code = (region ?? '').trim().toUpperCase();
+  const locale = new Intl.Locale(
+    intl,
+    /^[A-Z]{2}$/.test(code) ? { region: code } : {},
+  ) as Intl.Locale & {
     getWeekInfo?: () => { firstDay: number };
     weekInfo?: { firstDay: number };
   };
@@ -465,7 +470,9 @@ export function createFormatter(settings: FormatSettings): Formatter {
     preferences,
     firstDayOfWeek: preferences.firstDay
       ? weekDayNumber(preferences.firstDay)
-      : localeFirstDay(intl),
+      : country?.formats.first_day_of_the_week
+        ? { Monday: 1, Saturday: 6, Sunday: 7 }[country.formats.first_day_of_the_week]
+        : localeFirstDay(intl, settings.region),
     lower: (text) => text.toLocaleLowerCase(intl),
     upper: (text) => text.toLocaleUpperCase(intl),
   };

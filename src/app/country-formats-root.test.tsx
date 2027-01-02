@@ -95,9 +95,9 @@ it.each([
   ],
   ['region', { language_tag: 'en-GB', region: 'DE' }],
 ])(
-  'Almanca kayıtlı, Almanya’daki kullanıcı İngilizce metin ve Almanya biçimi görür (%s)',
+  'Lehçe kayıtlı, Almanya’daki kullanıcı İngilizce metin ve Almanya biçimi görür (%s)',
   async (_source, locale) => {
-    expect(UI_LOCALES.map(({ tag }) => tag)).not.toContain('de-DE');
+    expect(UI_LOCALES.map(({ tag }) => tag)).not.toContain('pl-PL');
     const platform = createPlatformSession({
       env: { VITE_SITE_URL: SITE },
       origin: SITE,
@@ -108,7 +108,7 @@ it.each([
     });
     vi.spyOn(platform.api, 'getBootstrap').mockResolvedValue({
       ...sampleBootstrap,
-      user: { ...sampleBootstrap.user, language: 'de' },
+      user: { ...sampleBootstrap.user, language: 'pl' },
       formatting: { ...sampleBootstrap.formatting, time_zone: 'UTC' },
       locale,
     } as unknown as typeof sampleBootstrap);

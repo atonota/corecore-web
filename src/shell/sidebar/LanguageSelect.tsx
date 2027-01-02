@@ -25,6 +25,7 @@ export function LanguageSelect({ choice }: LanguageSelectProps) {
       </label>
       <Select<LocaleTag>
         id={id}
+        virtual={false}
         value={pending ?? locale}
         onSelect={choose}
         disabled={pending !== undefined || options.length === 0}

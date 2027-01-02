@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '../../../tests/setup/playwright-fixtures';
+import { chooseDemoLanguage } from './demo-language';
 
 /**
  * Numbers, short dates, the clock and the calendar follow the user's country. Words follow the UI language.
@@ -83,7 +84,7 @@ test('a typed amount is read as it is shown, and the language does not change it
   const draft = page.getByRole('textbox', { name: /Draft|Taslak/ });
   await draft.fill('Yarım kalan taslak');
   await expect(input).toHaveValue('1.234,56');
-  await page.getByRole('button', { name: 'Türkçe' }).click();
+  await chooseDemoLanguage(page, 'Türkçe');
   await expect(page.getByRole('status', { name: 'Tutar' })).toContainText('1.234.567,89');
   await expect(page.getByRole('status', { name: 'Kapanış', exact: true })).toContainText('Kasım');
   await expect(input).toHaveValue('1.234,56');
@@ -93,7 +94,7 @@ test('a typed amount is read as it is shown, and the language does not change it
 
 test('US format in Turkish: Turkish words, US numbers and typing', async ({ page }) => {
   await open(page, 'US');
-  await page.getByRole('button', { name: 'Türkçe' }).click();
+  await chooseDemoLanguage(page, 'Türkçe');
   await expect(page.getByRole('status', { name: 'Tutar' })).toContainText('1,234,567.89');
   await expect(page.getByRole('status', { name: 'Kapanış', exact: true })).toContainText(
     '27 Kasım 2026 Cuma',

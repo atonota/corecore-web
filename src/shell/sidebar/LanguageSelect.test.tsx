@@ -82,7 +82,7 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
   });
 
   it.each(['de', 'de-DE'])(
-    'sunucu %s kodunu açık gönderse de listede Almanca yoktur',
+    'sunucu %s kodunu açık gönderirse listede Deutsch görünür (CW-P6)',
     async (code) => {
       renderPage(() => Promise.resolve(), ['en', 'tr', code]);
       fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Dil' }));
@@ -90,7 +90,7 @@ describe('LanguageSelect: dil seçimi profile yazılır (AJA-1772)', () => {
       expect(await screen.findByText('English (UK)', { selector })).toBeVisible();
       expect(
         Array.from(document.querySelectorAll(selector)).map((option) => option.textContent),
-      ).toEqual(['English (UK)', 'Türkçe']);
+      ).toEqual(['Türkçe', 'English (UK)', 'Deutsch']);
     },
   );
 

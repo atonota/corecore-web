@@ -475,10 +475,10 @@ describe('sağlayıcılar', () => {
   // The calendar itself is checked in the browser: `e2e/country-formats.spec.ts`.
   it.each([
     ['en', US, 'MM/DD/YYYY | h:mm:ss A | MM/DD/YYYY h:mm:ss A | en-gb-sunday | 0 | Sunday'],
-    ['en', DE, 'DD.MM.YYYY | HH:mm:ss | DD.MM.YYYY HH:mm:ss | en_GB | 1 | Sunday'],
+    ['en', DE, 'DD.MM.YYYY | HH:mm:ss | DD.MM.YYYY HH:mm:ss | en-gb | 1 | Sunday'],
     ['tr', US, 'MM/DD/YYYY | h:mm:ss A | MM/DD/YYYY h:mm:ss A | tr-sunday | 0 | Pazar'],
-    ['tr', DE, 'DD.MM.YYYY | HH:mm:ss | DD.MM.YYYY HH:mm:ss | tr_TR | 1 | Pazar'],
-    ['en', undefined, ' |  |  | en_GB | 1 | Sunday'],
+    ['tr', DE, 'DD.MM.YYYY | HH:mm:ss | DD.MM.YYYY HH:mm:ss | tr | 1 | Pazar'],
+    ['en', undefined, ' |  |  | en-gb | 1 | Sunday'],
   ] as const)('takvim ayarı: %s arayüz, %j', (language, raw, expected) => {
     show(raw, language);
     expect(status('Takvim').textContent).toBe(expected);

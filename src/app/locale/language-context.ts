@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo } from 'react';
 
-import type { CountryRules } from './country-formats';
+import { regionCalendar, type CountryRules } from './country-formats';
 import type { TextDirection } from './document-language';
 import { createFormatter, type Formatter, type SiteFormatting } from './format';
 import { FALLBACK_LOCALE, catalogLanguage, type AppLanguage, type LocaleTag } from './language';
@@ -222,8 +222,16 @@ export function useCountry(): CountryRules | undefined {
   return useLanguageState().formatting.country ?? undefined;
 }
 
+/**
+ * The rules that set the calendar: the user's country, else the first weekday and paper size of the region
+ * or the language tag (CW-P6). Example: `en-US` starts the week on Sunday.
+ */
+export function calendarCountry(locale: LocaleTag, formatting: SiteFormatting): CountryRules {
+  return formatting.country ?? regionCalendar(formatting.region, locale);
+}
+
 /** The antd, Ant Design X and Day.js objects of the current language, with the country's date formats. */
 export function useLocaleBundle(): LocaleBundle {
   const { locale, formatting } = useLanguageState();
-  return localeBundle(locale, formatting.country);
+  return localeBundle(locale, calendarCountry(locale, formatting));
 }

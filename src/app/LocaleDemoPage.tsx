@@ -2,12 +2,14 @@ import { Button, ConfigProvider, DatePicker, Flex, Input, InputNumber, Typograph
 import dayjs from 'dayjs';
 import { useId, useState } from 'react';
 
+import { Select } from '@/components/controls';
+
 import {
   ContentText,
   LanguageProvider,
   useApplyLocale,
   useFormat,
-  useLanguage,
+  useLocale,
   useLocaleBundle,
   useMessage,
   useSetLanguage,
@@ -15,7 +17,7 @@ import {
   type SiteFormatting,
 } from './locale';
 import { readCountry } from './locale/country-formats';
-import { defaultLocaleOf } from './locale/language';
+import { UI_LOCALES, type LocaleTag } from './locale/language';
 import { shortDate } from './locale/short-date';
 import { UnreadNumber } from './locale/unread-number';
 import { useNumberInput } from './locale/useNumberInput';
@@ -108,41 +110,51 @@ function LanguageTag({ initial }: { initial: string }) {
   );
 }
 
-function LanguageButtons() {
-  const language = useLanguage();
+/** The 16 market languages in a branded antd list (CW-P6). Each name is written in its own language. */
+function LanguagePicker() {
+  const locale = useLocale();
   const applyLocale = useApplyLocale();
   const m = useMessage();
-  const groupId = useId();
+  const id = useId();
   return (
-    <div role="group" aria-labelledby={groupId}>
-      <Typography.Text id={groupId} strong>
-        {m('localeDemo.language')}
+    <Flex vertical gap="small">
+      <Typography.Text strong>
+        <label htmlFor={id}>{m('localeDemo.language')}</label>
       </Typography.Text>
-      <Flex gap="small" wrap style={{ marginTop: 'var(--space-xs)' }}>
-        <Button
-          type={language === 'tr' ? 'primary' : 'default'}
-          aria-pressed={language === 'tr'}
-          onClick={() => applyLocale(defaultLocaleOf('tr'))}
-          lang="tr"
-        >
-          {/* ui-text-gate: allow sahip=AJA-3192 neden=Each language name is shown in its own language in every UI language */}
-          Türkçe
-        </Button>
-        <Button
-          type={language === 'en' ? 'primary' : 'default'}
-          aria-pressed={language === 'en'}
-          onClick={() => applyLocale(defaultLocaleOf('en'))}
-          lang="en"
-        >
-          {/* ui-text-gate: allow sahip=AJA-3192 neden=Each language name is shown in its own language in every UI language */}
-          English
-        </Button>
-      </Flex>
-    </div>
+      <Select<LocaleTag>
+        id={id}
+        virtual={false}
+        value={locale}
+        onSelect={applyLocale}
+        options={UI_LOCALES.map(({ tag, name }) => ({
+          value: tag,
+          label: <span lang={tag}>{name}</span>,
+        }))}
+      />
+    </Flex>
   );
 }
 
-/** A number field and a calendar in the country's format. */
+/** A calendar in the language, with the first weekday of the region (CW-P6) or of the country. */
+function DueField() {
+  const m = useMessage();
+  const id = useId();
+  const { antd } = useLocaleBundle();
+  // The Day.js locale the calendar reads its first weekday from. Tests and support read it.
+  return (
+    <Flex vertical gap="small" data-picker-locale={antd.DatePicker?.lang.locale}>
+      <Typography.Text strong>
+        <label htmlFor={id}>{m('localeDemo.due')}</label>
+      </Typography.Text>
+      {/* The page has its own language context, so it also gives antd its own bundle, as `AppProviders` does. */}
+      <ConfigProvider locale={antd}>
+        <DatePicker id={id} defaultValue={dayjs(DUE_DAY)} />
+      </ConfigProvider>
+    </Flex>
+  );
+}
+
+/** A number field in the country's format. */
 function CountryFields() {
   const m = useMessage();
   const id = useId();
@@ -167,15 +179,6 @@ function CountryFields() {
         />
         <output data-testid="amount-value">{unread ? '' : String(amount)}</output>
       </Flex>
-      <Flex vertical gap="small">
-        <Typography.Text strong>
-          <label htmlFor={`${id}-due`}>{m('localeDemo.due')}</label>
-        </Typography.Text>
-        {/* The page has its own language context, so it also gives antd its own bundle, as `AppProviders` does. */}
-        <ConfigProvider locale={useLocaleBundle().antd}>
-          <DatePicker id={`${id}-due`} defaultValue={dayjs(DUE_DAY)} />
-        </ConfigProvider>
-      </Flex>
     </>
   );
 }
@@ -195,7 +198,7 @@ function Summary({ tag }: { tag: string }) {
         {m('localeDemo.title')}
       </Typography.Title>
       <Typography.Paragraph style={{ margin: 0 }}>{m('localeDemo.intro')}</Typography.Paragraph>
-      <LanguageButtons />
+      <LanguagePicker />
       <LanguageTag initial={tag} />
       <dl className="locale-demo-list">
         <Row label={m('localeDemo.amount')} value={format.currency(AMOUNT)} />
@@ -213,6 +216,7 @@ function Summary({ tag }: { tag: string }) {
         <ContentText as="p">{NOTE}</ContentText>
       </figure>
       {format.country && <CountryFields />}
+      <DueField />
       <div>
         <Typography.Text strong>
           <label htmlFor={draftId}>{m('localeDemo.draft')}</label>

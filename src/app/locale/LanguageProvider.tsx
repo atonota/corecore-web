@@ -18,8 +18,13 @@ import {
 } from './document-language';
 import type { SiteFormatting } from './format';
 import { matchLocale, type LocaleTag } from './language';
-import { LanguageContext, type LanguageState } from './language-context';
-import { localeBundle } from './locale-map';
+import { LanguageContext, calendarCountry, type LanguageState } from './language-context';
+import {
+  isLocaleBundleReady,
+  loadLocaleBundle,
+  localeBundle,
+  subscribeLocaleBundles,
+} from './locale-map';
 import { readContentLanguage, readFormatPreferences, samePreferences } from './preferences';
 import {
   activePseudoLocale,
@@ -122,12 +127,19 @@ export function LanguageProvider({
   // Each language's text is its own chunk (CW-P19). The screen keeps the old language until the new
   // text is in memory. So no screen ever shows a message key, and text read outside a hook is right.
   const targetCatalog = includeModules ? resolved.locale : localeBundle(resolved.language).intl;
-  const targetReady = useSyncExternalStore(subscribeCatalog, () =>
+  const catalogReady = useSyncExternalStore(subscribeCatalog, () =>
     isCatalogReady(targetCatalog, includeModules),
   );
+  // The antd and Day.js chunk of the tag (CW-P6). Controls must not show the old language's words.
+  const bundleReady = useSyncExternalStore(subscribeLocaleBundles, () =>
+    isLocaleBundleReady(resolved.locale),
+  );
+  const targetReady = catalogReady && bundleReady;
   const [shown, setShown] = useState(resolved);
   if (targetReady && shown !== resolved) setShown(resolved);
-  const textReady = isCatalogReady(includeModules ? shown.locale : shown.language, includeModules);
+  const textReady =
+    isCatalogReady(includeModules ? shown.locale : shown.language, includeModules) &&
+    isLocaleBundleReady(shown.locale);
   const [opened, setOpened] = useState(textReady);
   if (textReady && !opened) setOpened(true);
   // The catalogue whose chunk did not arrive. Choosing a language clears it, so the load starts again.
@@ -222,7 +234,8 @@ export function LanguageProvider({
   }, []);
 
   const { country } = formatting;
-  useEffect(() => country?.applyPaperSize(), [country]);
+  const calendar = calendarCountry(locale, formatting);
+  useEffect(() => calendar.applyPaperSize(), [calendar]);
 
   // Sync active tenant terms and site URL to the module-level store for non-hook callers.
   useEffect(() => {
@@ -238,6 +251,11 @@ export function LanguageProvider({
     if (deferCatalogLoad || failedCatalog === catalogKey) return;
     loadBundledCatalog(targetCatalog, includeModules).catch(() => setFailedCatalog(catalogKey));
   }, [targetCatalog, deferCatalogLoad, includeModules, failedCatalog, catalogKey]);
+
+  useEffect(() => {
+    if (failedCatalog === catalogKey) return;
+    loadLocaleBundle(resolved.locale).catch(() => setFailedCatalog(catalogKey));
+  }, [resolved.locale, failedCatalog, catalogKey]);
 
   // Fetch and revalidate the server's versioned catalogue bundle (with ETag / If-None-Match).
   const syncTargetLocale = resolved.tag;
@@ -314,7 +332,7 @@ export function LanguageProvider({
   // The Day.js locale is a global setting. It is set before children render,
   // so the date picker gets the right language on first render.
   // Repeating the call with the same language changes nothing.
-  dayjs.locale(localeBundle(locale, country).dayjs);
+  dayjs.locale(localeBundle(locale, calendar).dayjs);
   setActiveCountry(country);
   return (
     <LanguageContext.Provider value={value}>
