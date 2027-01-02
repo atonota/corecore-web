@@ -50,6 +50,7 @@ import {
 import { buildFormLayout, isLayoutBreakFieldType, type LayoutSection } from './layout';
 import { formatRecordMessage, type RecordMessageKey } from './messages';
 import { applyNewRecordContext, formatLeaveBalance, prefillSourceNote } from './prefill';
+import { RecordActionsMenu } from './RecordActionsMenu';
 import { RecordErrorBoundary } from './RecordErrorBoundary';
 import { type LeaveState, RecordNavigator } from './RecordNavigator';
 import { RecordLinkProvider, type RecordLinkRenderer } from './recordLink';
@@ -1640,6 +1641,14 @@ function RecordViewBody(props: RecordViewBodyProps) {
           </div>
 
           <div className="rv-header-actions">
+            {adapter.listRecordActions && !isNewRecord ? (
+              <RecordActionsMenu
+                doctype={doctype}
+                name={record.name}
+                locale={locale}
+                list={adapter.listRecordActions}
+              />
+            ) : null}
             {isDirty ? (
               <Button className="rv-discard" disabled={isSaving} onClick={handleDiscard}>
                 {formatRecordMessage(locale, 'discardAction')}

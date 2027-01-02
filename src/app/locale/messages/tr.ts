@@ -524,6 +524,7 @@ export const tr: Catalog<MessageKey> = {
   'record.amendResult': 'Yeni taslak oluşturuldu.',
   'record.amendAction': 'Değiştir',
   'record.keepAction': 'Vazgeç',
+  'record.moduleActionFailed': 'Eylem çalışmadı. Yeniden deneyin.',
   'record.statusDraft': 'Taslak',
   'record.statusSubmitted': 'Kesin',
   'record.tableActionsColumn': 'İşlem',

@@ -17,6 +17,7 @@ import {
 
 import type { ApiClient } from '@/api';
 import { type SchemaCache, type SchemaScope, sharedSchemaCache } from '@/api/schema-cache';
+import { actionReader } from '@/modules/app-modules/model';
 // Module blocks below the form (CW-P161). Each block's own code loads when its record opens.
 import ModuleRecordBlocks from '@/modules/record-blocks';
 import { useDisplayNames } from '@/shell/display-names';
@@ -297,7 +298,11 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       if (response.ok && request.method !== 'GET') recordChanges.forEach((tell) => tell());
       return response;
     };
-    const base = createDocumentRecordAdapter({ api: { requestDocument }, locale, ...cached });
+    // CW-P188: permitted module actions come from the server notice. No module code runs here.
+    const base = {
+      ...createDocumentRecordAdapter({ api: { requestDocument }, locale, ...cached }),
+      listRecordActions: actionReader({ requestDocument }),
+    };
     return withLifecyclePermissions(base, api, pageDoctype);
   }, [api, tenant, locale, pageDoctype]);
   const renderRecordLink = useCallback(

@@ -538,6 +538,7 @@ export const enGB = {
   'record.amendResult': 'New draft created.',
   'record.amendAction': 'Amend',
   'record.keepAction': 'Keep as is',
+  'record.moduleActionFailed': 'The action did not run. Try again.',
   'record.statusDraft': 'Draft',
   'record.statusSubmitted': 'Submitted',
   'record.tableActionsColumn': 'Action',
