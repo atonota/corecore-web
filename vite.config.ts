@@ -168,7 +168,7 @@ export default defineConfig(({ mode }) => {
                     // The record page stylesheet joins too; a split stylesheet made a chunk cycle.
                     {
                       name: 'record-views',
-                      test: /src\/(?:views\/(?:record|collection)\/|app\/(?:RecordRoute|NewRecord|record-slug)\.tsx?|modules\/record-block|shell\/pages\/(?:RecordPage\.tsx|CollectionRoute\.tsx|recordLayout\.ts|record-split\.css)|app\/locale\/(?:useNumberInput|unread-number|phone))/,
+                      test: /src\/(?:views\/(?:record|collection)\/|modules\/(?:approvals\/|record-block)|api\/approvals\.ts|app\/(?:RecordRoute|NewRecord|record-slug)\.tsx?|shell\/pages\/(?:RecordPage\.tsx|CollectionRoute\.tsx|recordLayout\.ts|record-split\.css)|app\/locale\/(?:useNumberInput|unread-number|phone))/,
                       includeDependenciesRecursively: false,
                     },
                     // The first load reads the billing live setting and the consent panel. They stay out.
