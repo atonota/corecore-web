@@ -233,6 +233,10 @@ describe('unused assets', () => {
   /** Uses of an antd part that is not in the bundle. */
   const missingParts = (code: string) => {
     const found = [...code.matchAll(TABLE_WORDS)].map(([word]) => word);
+    // Typography without its edit box and copy button: no tag may ask for them.
+    found.push(
+      ...[...code.matchAll(/\s(copyable|editable)(?==|\s*\/?>)/g)].map(([, word]) => word!),
+    );
     if (/\b(?:genVirtualTable|VirtualTable)\b/.test(code) && /['"]rc-table(?:\/|['"])/.test(code))
       found.push('virtual');
     // Only message remains on antd's App context. Reject indirect access as well.
@@ -333,6 +337,13 @@ describe('unused assets', () => {
     expect(missingParts(`export { Table } from 'antd';`)).toContain('re-export');
     expect(missingParts(`import Table from 'antd/es/table';`)).toEqual(['deep import']);
     expect(missingParts('const column = { onFilter: match };')).toEqual(['onFilter']);
+    expect(missingParts('<Typography.Text copyable>{code}</Typography.Text>')).toEqual([
+      'copyable',
+    ]);
+    expect(missingParts('<Title editable={{ onChange }} />')).toEqual(['editable']);
+    expect(
+      missingParts('// Only these two properties are editable: label and visibility.'),
+    ).toEqual([]);
   });
 
   it('the native observer and the polyfill are the same object in a browser that has it', async () => {
@@ -351,6 +362,8 @@ describe('unused assets', () => {
       'no-table-selection': [{}, {}],
       'no-table-filter-menu': [{}],
       'no-upload-list': [{}],
+      'no-typography-edit': [{}],
+      'no-typography-copy': [{}],
     };
     for (const [name, props] of Object.entries(calls)) {
       const part = (await import(`./replacements/${name}.ts`)) as {
@@ -379,6 +392,13 @@ describe('unused assets', () => {
       );
     expect(draw()).toBe('');
     expect(() => draw([])).toThrow(/is not in the bundle/);
+  });
+
+  it('typography gets an idle copy state and fails loudly when copy is clicked', async () => {
+    const { default: useCopyClick } = await import('./replacements/no-typography-copy-click');
+    const state = useCopyClick();
+    expect(state).toMatchObject({ copied: false, copyLoading: false });
+    expect(() => state.onClick()).toThrow(/is not in the bundle/);
   });
 
   it('the table without row selection gets its columns back and no selected row', async () => {

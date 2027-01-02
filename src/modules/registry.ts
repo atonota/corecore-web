@@ -160,6 +160,14 @@ export const moduleRegistrations: readonly ModuleRegistration[] = [
     load: () => import('./data-transfer/Page'),
   },
   {
+    // Pending approvals from every module (CW-P83). The server lists only what this user may approve.
+    id: 'approvals',
+    path: '/approvals',
+    label: { en: 'Approvals', tr: 'Onaylar' },
+    excludes: TENANT_ONLY,
+    load: () => import('./approvals/Page'),
+  },
+  {
     // Invoices from Press (CW-P34): the invoice list, the upcoming invoice and the PDF link.
     // Only a person whose Press role allows billing sees the page.
     id: 'billing',
