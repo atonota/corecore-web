@@ -739,3 +739,19 @@ html[data-focus-mode='keyboard'] .collection-saved-option:has(input:focus-visibl
     var(--hit-l, 0px) var(--hit-t, 0px)
   );
 }
+
+/* Calendar agenda (CW-P160): one block per day. It wraps on a phone and never scrolls sideways. */
+.collection-agenda {
+  display: grid;
+  gap: var(--collection-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collection-agenda h3 {
+  margin: 0;
+  font-size: inherit;
+}
+.collection-agenda ul {
+  margin: 0;
+}

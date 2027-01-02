@@ -67,6 +67,7 @@ const heavyViews = {
   report: lazy(() => import('./views/ReportView')),
   gantt: lazy(() => import('./views/GanttView')),
   timesheet: lazy(() => import('./views/TimesheetView')),
+  calendar: lazy(() => import('./views/CalendarView')),
 };
 /** Message shown when a view bundle cannot load. A class component cannot use hooks, so this is separate. */
 function ViewFailed() {
@@ -478,7 +479,12 @@ export function CollectionView({
                 aria-label={text('collection.viewType.label')}
                 value={query.view}
                 options={collectionViewOptions
-                  .filter((option) => views.includes(option.value as ViewType))
+                  .filter(
+                    (option) =>
+                      views.includes(option.value as ViewType) &&
+                      // A type without a start field has no calendar.
+                      (option.value !== 'calendar' || definition.startField),
+                  )
                   .map((option) => ({
                     value: option.value,
                     label: text(`collection.viewType.option.${option.value as ViewType}`),
@@ -657,6 +663,20 @@ export function CollectionView({
                   />
                 </label>
               ))}
+              {definition.startField &&
+                (['from', 'to'] as const).map((key) => (
+                  <label key={key}>
+                    <span>{text(`collection.range.${key}`)}</span>
+                    <Input
+                      type="date"
+                      aria-label={text(`collection.range.${key}`)}
+                      value={query[key] ?? ''}
+                      onChange={(event) => {
+                        update({ [key]: event.target.value });
+                      }}
+                    />
+                  </label>
+                ))}
             </div>
           </div>
         </div>
