@@ -5,6 +5,7 @@
 // The mock server reads this name on start. This file is bundled only with the mock server.
 import { adminMockState, sampleReportApproval } from './admin';
 import { setAiSaveHold } from './ai-save-hold';
+import { crmMockState } from './crm';
 import { customizationMockState } from './customization';
 import { appModulesMockState } from './app-modules';
 import { resetApprovalsState } from './approvals';
@@ -251,6 +252,10 @@ const SCENARIOS: Record<string, () => void> = {
   /** Exposes open module sidebars in `get_bootstrap` for module activation tests (CW-P33). */
   'moduller-acik': () => {
     appModulesMockState.exposeSidebars = true;
+  },
+  /** Sample leads and opportunities with the CRM menu group (CW-P61, `./crm.ts`). */
+  'crm-ornek': () => {
+    crmMockState.enabled = true;
   },
   /** Country rule scenario for family-name-first ordering (CW-P18). */
   'ulke-jp': () => {
