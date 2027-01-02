@@ -72,9 +72,12 @@ jobs:
   # On 1 Ocak 2027 chromium 8/8 needed over 25 minutes and was cancelled on every pull request.
   # The limit is a stopgap. Raise the shard count when a shard passes 25 minutes again.
   # If the shard count changes, check the total test count with `npx playwright test --list`.
+  # When GitHub has no free machine, shards that fit run on the own test machines. The server writes their
+  # names into B3D_JOBS. Set the repository variable B3D_CI to 0 to send every shard to GitHub again.
+  # The own machine is slower. It runs two workers instead of three.
   e2e:
     name: Playwright (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && contains(vars.B3D_JOBS, format('|{0}-{1}|', matrix.browser, matrix.shard)) && 'b3d-ci-v1' || 'ubuntu-latest' }}
     timeout-minutes: 35
     needs: checks
     strategy:
@@ -120,6 +123,7 @@ jobs:
           npx playwright test
           --grep "${{ matrix.browser == 'chromium' && '^chromium-' || '^(webkit-|iphone-13)' }}"
           --shard=${{ matrix.shard }}/${{ matrix.total }}
+          --workers=${{ runner.environment == 'self-hosted' && 2 || 3 }}
           --reporter=list,blob
       - name: Parça raporunu sakla
         if: ${{ !cancelled() }}
@@ -131,9 +135,10 @@ jobs:
 
   # Aggregator job. If any shard fails, is cancelled or is skipped, this job fails too.
   # So a skipped shard is not counted as green. Shard reports are merged into one HTML report.
+  # The result took 36 seconds, but it waited up to 133 minutes for a hosted machine.
   e2e-result:
     name: Playwright
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'karacaismail' && github.actor == 'karacaismail' && github.base_ref == 'main' && vars.B3D_CI == '1' && contains(vars.B3D_JOBS, '|playwright-result|') && 'b3d-ci-v1' || 'ubuntu-latest' }}
     timeout-minutes: 10
     needs: [checks, e2e]
     if: ${{ always() }}
@@ -154,7 +159,7 @@ jobs:
           path: all-blob-reports
           merge-multiple: true
       - name: Raporları birleştir
-        run: npx playwright merge-reports --reporter html ./all-blob-reports
+        run: npx playwright merge-reports --config playwright.config.ts --reporter html ./all-blob-reports
       - name: Raporu sakla
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
