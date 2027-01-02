@@ -2,13 +2,8 @@ import { moduleMessages } from './modules-en-GB';
 import { base } from './base-en-GB';
 import { operatorEnGB, type CustomerMessageKey } from './operator-en-GB';
 import type { DemoMessageKey } from './demo-en-GB';
-/**
- * Source catalogue: British English (Decision 44, AJA-1407).
- * Keys are written in English and ASCII. Format: `<area>.<part>.<name>`.
- * An action and a status are separate keys.
- * Example: `x.action.open` button, `x.status.open` status.
- * New text is added here first, then to the other catalogues.
- */
+/** British English source (Decision 44, AJA-1407). Add English ASCII keys here first.
+ * Use separate <area>.<part>.<name> keys for actions and statuses. */
 export const enGB = {
   ...base,
   ...operatorEnGB,
@@ -526,7 +521,7 @@ export const enGB = {
   'record.statusCancelled': 'Cancelled',
   'record.submitAction': 'Submit',
   'record.submitConfirmTitle': 'Submit this record?',
-  'record.submitConfirmBody': 'A submitted record cannot be edited. You can cancel it later.',
+  'record.submitConfirmBody': 'A submitted record cannot be edited.',
   'record.submitConfirmAction': 'Submit record',
   'record.cancelDocAction': 'Cancel record',
   'record.cancelConfirmTitle': 'Cancel this record?',

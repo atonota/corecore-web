@@ -181,7 +181,7 @@ const leaveGuard = (state: LeaveState) => <LeaveGuard {...state} />;
 
 export interface RecordRouteProps extends RecordAddress {
   /** The session's shared API client. Site root, CSRF store and session expiry handling come from here. */
-  api: Pick<ApiClient, 'requestDocument'> & Partial<Pick<ApiClient, 'getBootstrap'>>;
+  api: Pick<ApiClient, 'requestDocument'> & Partial<Pick<ApiClient, 'getBootstrap' | 'callMcp'>>;
   /**
    * Origin of the tenant site. With `api.getBootstrap` it turns on the shared schema cache (G-63).
    * Without them the adapter keeps its own in-memory map.
@@ -209,6 +209,67 @@ function bootstrapScope(
   };
 }
 
+// Read the session's permissions without a model. The server still checks each write.
+async function lifecyclePermissions(
+  call: ApiClient['callMcp'],
+  doctype: string,
+  signal?: AbortSignal,
+) {
+  try {
+    const reply = await call(
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'plt_get_doctype_schema', arguments: { doctype } },
+      },
+      signal ? { signal } : {},
+    );
+    if (reply.status !== 'ok' || reply.response.error || reply.response.id !== 1) return;
+    const result = reply.response.result;
+    const schema = result?.['structuredContent'] as
+      | { doctype?: unknown; permissions?: { read?: unknown; submit?: unknown; cancel?: unknown } }
+      | undefined;
+    if (!result?.['isError'] && schema?.doctype === doctype && schema.permissions?.read === true)
+      return schema.permissions;
+  } catch {
+    // A failed permission lookup must not prevent reading the record.
+    return undefined;
+  }
+}
+
+function withLifecyclePermissions(
+  base: RecordDataAdapter,
+  api: RecordRouteProps['api'],
+  pageDoctype: string,
+): RecordDataAdapter {
+  // Keep grants local to this session and type, outside the shared schema cache.
+  let grants: { submit?: unknown; cancel?: unknown } | undefined;
+  return {
+    ...base,
+    get submitRecord() {
+      return grants?.submit === true ? base.submitRecord : undefined;
+    },
+    get cancelRecord() {
+      return grants?.cancel === true ? base.cancelRecord : undefined;
+    },
+    async getDocTypeMeta(params) {
+      const meta = await base.getDocTypeMeta(params);
+      if (params.doctype !== pageDoctype || params.signal?.aborted) return meta;
+      grants = undefined;
+      if (meta.schema.is_submittable && api.callMcp) {
+        const rights = await lifecyclePermissions(
+          api.callMcp.bind(api),
+          pageDoctype,
+          params.signal,
+        );
+        if (!params.signal?.aborted) grants = rights;
+      }
+      return meta;
+    },
+  };
+}
+
 /**
  * Record route. The `RecordView` component from the `views-record` work renders the record.
  * Requests go through the shared API client (SZ-5). The shell renders the page frame; this component
@@ -219,6 +280,7 @@ function bootstrapScope(
  */
 export default function RecordRoute({ api, tenant, module, doctype, name }: RecordRouteProps) {
   const locale = useLanguage();
+  const pageDoctype = doctypeFromSlug(doctype);
   const adapter = useMemo(() => {
     const getBootstrap = api.getBootstrap?.bind(api);
     const cached =
@@ -235,9 +297,9 @@ export default function RecordRoute({ api, tenant, module, doctype, name }: Reco
       if (response.ok && request.method !== 'GET') recordChanges.forEach((tell) => tell());
       return response;
     };
-    return createDocumentRecordAdapter({ api: { requestDocument }, locale, ...cached });
-  }, [api, tenant, locale]);
-  const pageDoctype = doctypeFromSlug(doctype);
+    const base = createDocumentRecordAdapter({ api: { requestDocument }, locale, ...cached });
+    return withLifecyclePermissions(base, api, pageDoctype);
+  }, [api, tenant, locale, pageDoctype]);
   const renderRecordLink = useCallback(
     (target: RecordLinkTarget, children: ReactNode) => {
       const slug = slugFromDoctype(target.doctype);
