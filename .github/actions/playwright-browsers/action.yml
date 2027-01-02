@@ -18,21 +18,30 @@ runs:
         # The cache key depends on the browser set: each matrix job stores its own packages.
         echo "set=$(echo "$BROWSERS" | tr -s ' ' '\n' | sed '/^$/d' | sort | paste -sd- -)" >> "$GITHUB_OUTPUT"
         # apt packages depend on the runner image: the cache is refreshed when the image version changes.
-        echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
+        echo "key=${{ runner.os }}-${{ runner.arch }}-${ImageOS:-unknown}-${{ hashFiles('.nvmrc', 'package-lock.json') }}-${{ github.event.pull_request.head.repo.fork && 'fork' || 'origin' }}" >> "$GITHUB_OUTPUT"
         echo "image=${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - id: browsers
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
-        key: pw-browsers-${{ runner.os }}-${{ runner.arch }}-${{ steps.meta.outputs.pw }}-${{ steps.meta.outputs.set }}
+        key: pw-browsers-${{ steps.meta.outputs.key }}-${{ steps.meta.outputs.pw }}-${{ steps.meta.outputs.set }}
     - id: debs
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/pw-debs
         # The image version is at the end of the key. Without an exact key, packages from the newest
         # older image of the same OS are tried; if installation fails, install.sh installs from the network.
-        key: pw-debs-${{ runner.arch }}-${{ steps.meta.outputs.pw }}-${{ steps.meta.outputs.set }}-${{ steps.meta.outputs.os }}-${{ steps.meta.outputs.image }}
+        key: pw-debs-${{ steps.meta.outputs.key }}-${{ steps.meta.outputs.pw }}-${{ steps.meta.outputs.set }}-${{ steps.meta.outputs.image }}
         restore-keys: |
-          pw-debs-${{ runner.arch }}-${{ steps.meta.outputs.pw }}-${{ steps.meta.outputs.set }}-${{ steps.meta.outputs.os }}-
+          pw-debs-${{ steps.meta.outputs.key }}-${{ steps.meta.outputs.pw }}-${{ steps.meta.outputs.set }}-
+    - name: Report cache hits
+      shell: bash
+      env:
+        BROWSER_HIT: ${{ steps.browsers.outputs.cache-hit }}
+        DEBS_HIT: ${{ steps.debs.outputs.cache-hit }}
+      run: |
+        echo "- Tarayıcı önbelleği, tam eşleşme ${BROWSER_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
+        echo "- apt önbelleği, tam eşleşme ${DEBS_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
     - name: Install system dependencies and browsers
       shell: bash
       env:

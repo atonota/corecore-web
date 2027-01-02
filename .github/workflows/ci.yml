@@ -6,40 +6,63 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      shards:
+        description: Tarayıcı başına parça sayısı
+        type: choice
+        required: true
+        default: '8'
+        options: ['8', '4']
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && 'benchmark' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 env:
   CI: true
 
 jobs:
   checks:
-    name: Lint, typecheck ve birim testleri
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Deney · Lint, typecheck ve birim testleri' || 'Lint, typecheck ve birim testleri' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      matrix: ${{ steps.shards.outputs.matrix }}
     steps:
       - name: Depoyu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The Turkish comment gate compares HEAD with the base commit. It needs the full history.
           fetch-depth: 0
+      - name: Test parçalarını belirle
+        id: shards
+        env:
+          SHARDS: ${{ inputs.shards }}
+        run: python3 -I scripts/ci_shards.py --matrix >> "$GITHUB_OUTPUT"
       - name: Node kur
+        id: node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: npm
+          cache-dependency-path: |
+            .nvmrc
+            package-lock.json
+      - name: npm önbelleğini ölç
+        env:
+          NPM_HIT: ${{ steps.node.outputs.cache-hit }}
+        run: echo "- npm önbelleği, tam eşleşme ${NPM_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
       - name: Bağımlılıkları kur
         run: npm ci
       # Rejects Turkish comments that this change adds or edits (AJA-6529, AJA-1407).
       # Base: the target branch commit for a pull request, the previous main commit for a push.
       - name: Yeni Türkçe yorum kapısı
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event_name == 'workflow_dispatch' && 'HEAD^' || github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/tr-comments-gate.mjs --base "$BASE_SHA"
       # The copy must be byte-for-byte identical to the file on atonota/corecore main. If the source cannot be fetched, the step fails.
       - name: Kural kopyası atonota/corecore ile aynı mı
@@ -73,38 +96,29 @@ jobs:
   # The limit is a stopgap. Raise the shard count when a shard passes 25 minutes again.
   # If the shard count changes, check the total test count with `npx playwright test --list`.
   e2e:
-    name: Playwright (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }})
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Deney · ' || '' }}Playwright (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.total }})
     runs-on: ubuntu-latest
     timeout-minutes: 35
     needs: checks
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { browser: chromium, shard: 1, total: 8 }
-          - { browser: chromium, shard: 2, total: 8 }
-          - { browser: chromium, shard: 3, total: 8 }
-          - { browser: chromium, shard: 4, total: 8 }
-          - { browser: chromium, shard: 5, total: 8 }
-          - { browser: chromium, shard: 6, total: 8 }
-          - { browser: chromium, shard: 7, total: 8 }
-          - { browser: chromium, shard: 8, total: 8 }
-          - { browser: webkit, shard: 1, total: 8 }
-          - { browser: webkit, shard: 2, total: 8 }
-          - { browser: webkit, shard: 3, total: 8 }
-          - { browser: webkit, shard: 4, total: 8 }
-          - { browser: webkit, shard: 5, total: 8 }
-          - { browser: webkit, shard: 6, total: 8 }
-          - { browser: webkit, shard: 7, total: 8 }
-          - { browser: webkit, shard: 8, total: 8 }
+      matrix: ${{ fromJSON(needs.checks.outputs.matrix) }}
     steps:
       - name: Depoyu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Node kur
+        id: node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: npm
+          cache-dependency-path: |
+            .nvmrc
+            package-lock.json
+      - name: npm önbelleğini ölç
+        env:
+          NPM_HIT: ${{ steps.node.outputs.cache-hit }}
+        run: echo "- npm önbelleği, tam eşleşme ${NPM_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
       - name: Bağımlılıkları kur
         run: npm ci
       # Cache, per-attempt time limit, retries and mirror order:
@@ -122,7 +136,7 @@ jobs:
           --shard=${{ matrix.shard }}/${{ matrix.total }}
           --reporter=list,blob
       - name: Parça raporunu sakla
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.checks.result == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: blob-report-${{ matrix.browser }}-${{ matrix.shard }}
@@ -132,19 +146,33 @@ jobs:
   # Aggregator job. If any shard fails, is cancelled or is skipped, this job fails too.
   # So a skipped shard is not counted as green. Shard reports are merged into one HTML report.
   e2e-result:
-    name: Playwright
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Deney · Playwright' || 'Playwright' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     needs: [checks, e2e]
     if: ${{ always() }}
     steps:
       - name: Depoyu al
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Ön koşulları denetle
+        if: ${{ needs.checks.result != 'success' || needs.e2e.result == 'skipped' }}
+        run: exit 1
       - name: Node kur
+        id: node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: npm
+          cache-dependency-path: |
+            .nvmrc
+            package-lock.json
+      - name: npm önbelleğini ölç
+        env:
+          NPM_HIT: ${{ steps.node.outputs.cache-hit }}
+        run: echo "- npm önbelleği, tam eşleşme ${NPM_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
       - name: Bağımlılıkları kur
         run: npm ci
       - name: Parça raporlarını al
@@ -156,7 +184,7 @@ jobs:
       - name: Raporları birleştir
         run: npx playwright merge-reports --reporter html ./all-blob-reports
       - name: Raporu sakla
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.checks.result == 'success' && needs.e2e.result != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
@@ -171,3 +199,14 @@ jobs:
           echo "checks=$CHECKS e2e=$E2E"
           test "$CHECKS" = success
           test "$E2E" = success
+      - name: Tamamlanan işleri ölç
+        if: ${{ always() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" |
+            env -u GH_TOKEN python3 -I scripts/ci_shards.py >> "$GITHUB_STEP_SUMMARY"
